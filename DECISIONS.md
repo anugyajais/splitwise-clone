@@ -10,7 +10,7 @@ Status values: **Accepted** (agreed, maybe not built yet) · **Implemented** · 
 | D2 | [Membership has start and end dates](#d2-membership-has-start-and-end-dates) | Accepted (model only, never enforced) | 2026-06 |
 | D3 | [One number per person, plus a full breakdown](#d3-one-number-per-person-plus-a-full-breakdown) | Accepted (UI only, no endpoint) | 2026-06 |
 | D4 | [No public sign-up](#d4-no-public-sign-up) | Superseded by D16 | 2026-06 |
-| D5 | [Stabilize before adding features](#d5-stabilize-before-adding-features) | Accepted | 2026-12-14 |
+| D5 | [Stabilize before adding features](#d5-stabilize-before-adding-features) | Implemented (Phase 0 done) | 2026-12-14 |
 | D6 | [Store what each person paid and owes on every expense](#d6-store-what-each-person-paid-and-owes-on-every-expense) | Accepted | 2026-12-14 |
 | D7 | [Rounding: largest remainder](#d7-rounding-largest-remainder) | Accepted | 2026-12-14 |
 | D8 | [Save the exchange rate on each expense](#d8-save-the-exchange-rate-on-each-expense) | Accepted | 2026-12-14 |
@@ -18,7 +18,7 @@ Status values: **Accepted** (agreed, maybe not built yet) · **Implemented** · 
 | D10 | [Importer: fix formats automatically, ask about everything else](#d10-importer-fix-formats-automatically-ask-about-everything-else) | Accepted | 2026-12-14 |
 | D11 | [Duplicates: never choose a winner automatically](#d11-duplicates-never-choose-a-winner-automatically) | Accepted | 2026-12-14 |
 | D12 | [Imports are batches tied to a group](#d12-imports-are-batches-tied-to-a-group) | Accepted | 2026-12-14 |
-| D13 | [Access is limited to group members](#d13-access-is-limited-to-group-members) | Accepted | 2026-12-14 |
+| D13 | [Access is limited to group members](#d13-access-is-limited-to-group-members) | Partly implemented (admin role is Phase 1) | 2026-12-14 |
 | D14 | [Soft delete, PROTECT, and an audit log](#d14-soft-delete-protect-and-an-audit-log) | Accepted | 2026-12-14 |
 | D15 | [Placeholder members are ordinary users without a login](#d15-placeholder-members-are-ordinary-users-without-a-login) | Accepted | 2026-12-14 |
 | D16 | [Self sign-up with invite links](#d16-self-sign-up-with-invite-links) | Accepted | 2026-12-14 |

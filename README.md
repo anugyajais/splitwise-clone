@@ -8,7 +8,7 @@ A shared expenses app for flatmates and travel groups: split costs four ways, ha
 
 It began as a 2-day assignment (archived in [docs/assignment/](docs/assignment/)) and is now being developed into a full product.
 
-> **Status: Phase 0 (stabilizing).** Most features are designed but not working yet. Creating groups and expenses currently fails, balances have no backend, and imported rows never reach the ledger. See [SCOPE.md §2](SCOPE.md#2-current-status-december-2026) for details, and [BUILD_PLAN.md](BUILD_PLAN.md) for the fix list.
+> **Status: Phase 0 (stabilize) is complete; Phase 1 (MVP) is next.** Groups, expenses and settlements work through the API, every endpoint requires login and is limited to the user's groups, and there are automated tests and CI. Still missing until Phase 1: the balances endpoint, approving imported rows into the ledger, the membership-date check, and a working Add Expense screen. See [SCOPE.md §2](SCOPE.md#2-current-status-december-2026).
 
 ## Documentation
 
@@ -36,13 +36,16 @@ It began as a 2-day assignment (archived in [docs/assignment/](docs/assignment/)
 cd backend
 python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
+cp .env.example .env              # sets DJANGO_DEBUG=1 for local development
 python manage.py migrate
 python manage.py createsuperuser  # there is no sign-up yet; create users this way
 python manage.py runserver        # http://127.0.0.1:8000
 ```
 
-With no `DATABASE_URL` set, the backend uses a local SQLite file (`backend/db.sqlite3`, ignored by git).
+Groups and their members can be managed in the Django admin at http://127.0.0.1:8000/admin/. Creating a group through the API makes you its first member; adding other members needs the admin until invites arrive in Phase 1.
+
+Run the tests from `backend/` with `pytest`. They use an in-memory database and never touch `db.sqlite3`.
 
 ### Frontend
 
@@ -51,33 +54,46 @@ Requires Node 20.19+ or 22.12+.
 ```bash
 cd frontend
 npm install
+cp .env.example .env.local        # points the app at http://127.0.0.1:8000/api
 npm run dev                       # http://localhost:5173
 ```
 
-> **Known issue (fix tracked in BUILD_PLAN 0.3):** the API URL is hard-coded to the production backend in [frontend/src/utils/api.js](frontend/src/utils/api.js) and [frontend/src/pages/Login.jsx](frontend/src/pages/Login.jsx). To run against your local backend, switch both to `http://127.0.0.1:8000/api` (the local URL is already in a comment next to each).
+`npm run lint` and `npm run build` are what CI runs.
 
-### Environment variables (backend)
+### Environment variables
+
+Backend (see [backend/.env.example](backend/.env.example)):
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `SECRET_KEY` | Django secret key; **must** be set in production | an insecure development key |
+| `DJANGO_DEBUG` | `1` turns on debug mode for local development | off |
+| `SECRET_KEY` | Django secret key. **Required** when debug is off; the server won't start without it. | a development key, only when `DJANGO_DEBUG=1` |
+| `ALLOWED_HOSTS` | Comma-separated hostnames the API answers to. Render's own hostname is added automatically. | `127.0.0.1,localhost` |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins allowed to call the API | `http://localhost:5173,http://127.0.0.1:5173` |
 | `DATABASE_URL` | Database connection string | `sqlite:///db.sqlite3` |
-| `RENDER` | When present, turns `DEBUG` off | not set (`DEBUG` on) |
-| `RENDER_EXTERNAL_HOSTNAME` | Added to `ALLOWED_HOSTS` | not set |
 
-Phase 0 replaces the `RENDER`-based switch with explicit `DJANGO_DEBUG`, `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS` variables, and adds `.env.example` files.
+Frontend (see [frontend/.env.example](frontend/.env.example)):
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `VITE_API_URL` | Backend API base URL, including `/api` | `http://127.0.0.1:8000/api` |
 
 ## Project structure
 
 ```
 backend/
   core/           Django settings, root URLs, WSGI/ASGI
-  expenses/       Models, serializers, views, CSV importer (services.py)
+  expenses/       Models, serializers, views
+    splits.py     Split calculation (pure functions)
+    membership.py Group membership checks used for access control
+    services.py   CSV importer
+    tests/        pytest suite
 frontend/
   src/pages/      One component per screen
   src/components/ Layout and shared UI
   src/utils/      API client
 docs/             Data model, import anomaly catalogue, assignment archive
+.github/workflows CI: backend tests, frontend lint and build
 expenses_export.csv   The sample spreadsheet export used to test the importer
 ```
 
@@ -86,7 +102,11 @@ expenses_export.csv   The sample spreadsheet export used to test the importer
 - Frontend: https://splitwise-clone-three-omega.vercel.app/
 - Backend API: https://splitwise-clone-8y2j.onrender.com/api
 
-These deployments run the code as of the original assignment and have the problems listed in the status note above.
+These deployments still run the original assignment code. Before deploying this version:
+
+1. **Render:** set `CORS_ALLOWED_ORIGINS=https://splitwise-clone-three-omega.vercel.app`. Without it, the browser blocks every request from the frontend. `SECRET_KEY` must already be set. The old `RENDER` variable no longer controls debug mode, because debug is now off unless `DJANGO_DEBUG=1`.
+2. **Render:** run `python manage.py migrate` (migration `0002` adds two columns).
+3. **Vercel:** set `VITE_API_URL=https://splitwise-clone-8y2j.onrender.com/api`. Without it, the build points at `127.0.0.1`.
 
 ## AI assistance
 

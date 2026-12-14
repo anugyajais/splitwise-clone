@@ -6,35 +6,38 @@ Ordered tasks for Phase 0 and Phase 1. What each phase must achieve is defined i
 
 ## Phase 0: Stabilize
 
+**Done 2026-12-14** on branch `phase-0-stabilize`. 51 backend tests; frontend lint and build are clean.
+
 ### 0.1 Fix broken endpoints
-- [ ] `GroupViewSet.perform_create` passes a `created_by` field the model doesn't have ([views.py:27](backend/expenses/views.py#L27)). Add the field to `Group` with a migration, or stop passing it.
-- [ ] Serializers name fields that don't exist: `joined_at` → `joined_date`, `GroupSerializer.created_by`, `settled_at` → `date` ([serializers.py](backend/expenses/serializers.py))
-- [ ] `ExpenseSerializer` leaves out `date` and `currency`, so every create fails with `NOT NULL constraint failed: date`
-- [ ] `SettlementSerializer`: make `payee` writable (it's currently read-only)
-- [ ] `ExpenseViewSet.create`: raise `ValidationError` instead of `return Response(400)`, so `@transaction.atomic` actually undoes the save. Validate splits **before** saving the expense.
-- [ ] Remove the duplicate `/import/` route, the duplicate imports and the `print()` debug lines in [views.py](backend/expenses/views.py)
+- [x] `Group.created_by` added (migration 0002); the creator becomes the group's first member
+- [x] Serializers use the real field names (`joined_date`/`left_date`, `date`); `Group.created_by` is read-only
+- [x] Expense create accepts `date` and `currency`, and validates the currency code
+- [x] Settlements take a writable `payee_id`; paying yourself, a payee outside the group, or a non-positive amount gives a 400
+- [x] Splits are validated **before** the expense is saved ([splits.py](backend/expenses/splits.py)), so a rejected split saves nothing. Duplicate participants, participants outside the group, and zero total shares also give a 400.
+- [x] Removed the duplicate `/import/` route, the duplicate imports and the `print()` debug lines
 
 ### 0.2 Security
-- [ ] Remove `AllowAny` from `upload_csv` and `StagedExpenseViewSet`
-- [ ] Stop `process_csv_import` from deleting every `StagedExpense` row ([services.py:20](backend/expenses/services.py#L20)). At minimum, limit the delete to the uploader until D12 replaces it.
-- [ ] Limit every queryset to the requester's groups (D13). `/users/` must not expose emails.
-- [ ] Settings: remove `'*'` from `ALLOWED_HOSTS`; replace `CORS_ALLOW_ALL_ORIGINS` with `CORS_ALLOWED_ORIGINS` read from an env variable; turn `DEBUG` on only when `DJANGO_DEBUG=1`; fail at startup if `SECRET_KEY` is missing in production
-- [ ] Limit upload size and accept only `text/csv`; stop returning raw exception text to the client
+- [x] Every endpoint requires login (no more `AllowAny`)
+- [x] An upload replaces only the uploader's own staged rows (`StagedExpense.uploaded_by`), in one transaction
+- [x] All querysets are limited to the requester's groups ([membership.py](backend/expenses/membership.py)). Former members can read but not add. `/users/` shows co-members only, without email.
+- [x] Settings come from env variables: `DJANGO_DEBUG`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`; production refuses to start without `SECRET_KEY`
+- [x] Uploads are limited to 2 MB, must be `.csv`, UTF-8 (an Excel BOM is fine) and have the expected columns. Bad files get a clear 400, and unexpected errors are logged, not returned. (MIME type isn't checked: Windows browsers send `application/vnd.ms-excel` for CSV files.)
+- [x] Interim limits until Phase 1: expenses can't be edited (that needs split recalculation), groups can't be deleted (that needs soft delete), and only the payer can delete an expense or settlement
 
 ### 0.3 Frontend wiring
-- [ ] Read the API URL from `VITE_API_URL` in [api.js](frontend/src/utils/api.js); make [Login.jsx](frontend/src/pages/Login.jsx) use `apiCall` too
-- [ ] On a 401, clear the tokens and redirect to `/login`
-- [ ] Remove the duplicate "Recent Activity" link and the `/account` link that has no route ([Layout.jsx](frontend/src/components/Layout.jsx)); delete the unused [Dashboard.jsx](frontend/src/pages/Dashboard.jsx)
-- [ ] Show load errors on screen instead of only in `console.error`
+- [x] The API URL comes from `VITE_API_URL` ([api.js](frontend/src/utils/api.js)); Login uses `apiCall`
+- [x] A 401 clears the session and redirects to `/login`
+- [x] Removed the duplicate "Recent Activity" link, the `/account` link and the unused `Dashboard.jsx`
+- [x] Load errors are shown on screen. The review page's "Approve" button is disabled until the Phase 1 importer.
 
 ### 0.4 Foundation
-- [ ] Add pytest-django; write tests for each bug fixed above
-- [ ] Add a GitHub Actions workflow running backend tests and `npm run lint` and `npm run build` on every push and PR
-- [ ] Add `.env.example` files for the backend and frontend; fix the malformed `backend/.gitignore` (its entries are separated by commas)
-- [ ] `requirements.txt`: keep only one of `psycopg2` and `psycopg2-binary`
-- [ ] Register the models in [admin.py](backend/expenses/admin.py)
+- [x] pytest-django with tests for every fix ([backend/expenses/tests/](backend/expenses/tests/))
+- [x] GitHub Actions ([ci.yml](.github/workflows/ci.yml)): migration check, pytest, `npm run lint`, `npm run build`
+- [x] `.env.example` for the backend and frontend; fixed both `.gitignore` files
+- [x] `requirements.txt`: converted from UTF-16 to UTF-8; kept only `psycopg2-binary`
+- [x] Models registered in [admin.py](backend/expenses/admin.py)
 
-**Phase 0 exit:** the checklist in [SCOPE.md §4](SCOPE.md#4-phase-0-stabilize).
+**Phase 0 exit:** the checklist in [SCOPE.md §4](SCOPE.md#4-phase-0-stabilize) is complete.
 
 ---
 

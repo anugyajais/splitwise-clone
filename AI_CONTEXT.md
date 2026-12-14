@@ -8,9 +8,9 @@ A shared expenses app (a Splitwise alternative) built with Django + DRF and Reac
 
 ## Current phase
 
-**Phase 0: Stabilize** (see [BUILD_PLAN.md](BUILD_PLAN.md)). Fix and secure what exists; do not add features. If a task isn't in the current phase of BUILD_PLAN.md, ask before starting it.
+**Phase 1: MVP** is next (see [BUILD_PLAN.md](BUILD_PLAN.md)). Phase 0 was completed on branch `phase-0-stabilize`. If a task isn't in the current phase of BUILD_PLAN.md, ask before starting it.
 
-Do not trust the old assignment-era claims. A review on 2026-12-14 found that the membership-date check, the `/balances/` endpoint and the import "resolve" action do not exist, and that creating a group or an expense fails. [SCOPE.md §2](SCOPE.md#2-current-status-december-2026) has the list.
+Do not trust the old assignment-era claims. The membership-date check, the `/balances/` endpoint and import approval do not exist yet. [SCOPE.md §2](SCOPE.md#2-current-status-december-2026) lists what works and what doesn't.
 
 ## Rules that must not be broken
 
@@ -28,6 +28,9 @@ Do not trust the old assignment-era claims. A review on 2026-12-14 found that th
 backend/core/                Settings and root URLs (JWT auth at /api/auth/login/ and /api/auth/refresh/)
 backend/expenses/models.py   Current models (the target schema is in docs/data-model.md)
 backend/expenses/services.py Current CSV importer (to be replaced by expenses/importer/)
+backend/expenses/splits.py   Split calculation (to become money.py with the D7 rounding rule)
+backend/expenses/membership.py  Membership queries used to limit data to the user's groups
+backend/expenses/tests/      pytest suite; run `pytest` from backend/
 backend/expenses/views.py    DRF viewsets plus the upload_csv view
 frontend/src/utils/api.js    Fetch wrapper; attaches the JWT from localStorage
 frontend/src/pages/          One component per screen

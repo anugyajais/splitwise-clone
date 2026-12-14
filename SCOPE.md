@@ -48,7 +48,14 @@ The project began as a 2-day assignment. The design is sound, but the code does 
 - The import endpoints need no login, and an anonymous request can delete all staged import data. Any logged-in user can read and edit every record.
 - There are no automated tests.
 
-**Phase 0 exists to fix this before any new feature work.**
+**Phase 0 (completed 2026-12-14 on branch `phase-0-stabilize`)** fixed the broken endpoints, required login everywhere, limited data to the user's groups, and added tests and CI. Still not working, because these are Phase 1 features:
+
+- No `/balances/` endpoint, so the dashboard shows an error.
+- Flagged import rows can be viewed but not approved, and imported rows still never reach the ledger.
+- The membership-date check is not implemented. Phase 0 checks only that participants belong to the group.
+- The Add Expense screen uses mock participants and doesn't submit. The API works.
+- Expenses can't be edited, and groups can't be deleted. Both are switched off until soft delete and split recalculation exist.
+- Equal, percentage and share splits can still miss the total by a paisa or two (rounding rule D7).
 
 ---
 
@@ -68,12 +75,12 @@ The project began as a 2-day assignment. The design is sound, but the code does 
 Scope: fix and secure the current code, and add a test foundation. No new features.
 
 Done when:
-- [ ] Every existing endpoint returns a correct response or a 4xx error. No 500 errors on valid or invalid input.
-- [ ] Every endpoint requires login, and data is limited to groups the user belongs to.
-- [ ] Production settings are safe: explicit `ALLOWED_HOSTS` and CORS origins, `DEBUG` off by default, no fallback secret key in production.
-- [ ] The frontend reads the API URL from an environment variable.
-- [ ] Automated tests run in CI on every push.
-- [ ] The README setup steps work on a clean machine.
+- [x] Every existing endpoint returns a correct response or a 4xx error. No 500 errors on valid or invalid input.
+- [x] Every endpoint requires login, and data is limited to groups the user belongs to.
+- [x] Production settings are safe: explicit `ALLOWED_HOSTS` and CORS origins, `DEBUG` off by default, no fallback secret key in production.
+- [x] The frontend reads the API URL from an environment variable.
+- [x] Automated tests run in CI on every push. (The workflow is committed; its first run happens when the branch is pushed.)
+- [x] The README setup steps work on a clean machine.
 
 ---
 
