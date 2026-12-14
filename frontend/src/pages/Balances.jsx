@@ -7,28 +7,31 @@ export default function Balances() {
   const navigate = useNavigate();
   const [data, setData] = useState({ user_summaries: [], detailed_debts: [] });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [expandedRow, setExpandedRow] = useState(null);
 
   useEffect(() => {
-    fetchBalances();
+    // The balances endpoint is built in Phase 1 (BUILD_PLAN 1.4); until then this shows an error.
+    apiCall('/balances/')
+      .then(setData)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
-
-  const fetchBalances = async () => {
-    try {
-      const response = await apiCall('/balances/');
-      setData(response);
-    } catch (err) {
-      console.error("Error fetching balances", err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const toggleRow = (idx) => {
     setExpandedRow(expandedRow === idx ? null : idx);
   };
 
   if (loading) return <div style={{ padding: '2rem' }}>Crunching numbers...</div>;
+  if (error) {
+    return (
+      <div className={styles.container} role="alert" style={{ padding: '2rem' }}>
+        <h1 style={{ margin: '0 0 0.5rem 0' }}>Group Balances</h1>
+        <p style={{ color: 'var(--accent-coral)', fontWeight: 600 }}>Balances couldn't be loaded.</p>
+        <p style={{ color: 'var(--text-muted)' }}>{error}</p>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.container}>
@@ -36,7 +39,7 @@ export default function Balances() {
         <div>
           <h1 style={{ margin: '0 0 0.5rem 0' }}>Group Balances</h1>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-            Unified summary with real-time USD/INR conversion.
+            One number per person, with the expenses behind it.
           </p>
         </div>
         

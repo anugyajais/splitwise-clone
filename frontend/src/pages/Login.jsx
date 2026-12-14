@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styles from './Login.module.css';
+import { apiCall } from '../utils/api';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -15,18 +16,8 @@ export default function Login() {
     setError('');
 
     try {
-      // const response = await fetch('http://127.0.0.1:8000/api/auth/login/', {
-      const response = await fetch('https://splitwise-clone-8y2j.onrender.com/api/auth/login/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.detail || 'Invalid username or password.');
-      }
+      // auth: false, so a 401 here shows "wrong password" instead of redirecting
+      const data = await apiCall('/auth/login/', 'POST', { username, password }, { auth: false });
 
       // Save the JWT tokens to localStorage so our api.js utility can use them
       localStorage.setItem('access_token', data.access);

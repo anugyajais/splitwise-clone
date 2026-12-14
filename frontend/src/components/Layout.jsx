@@ -1,16 +1,17 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Activity, Users, FileText, Settings, LogOut, Upload } from 'lucide-react';
+import { LayoutDashboard, Activity, Users, FileText, LogOut, Upload } from 'lucide-react';
 import styles from './Layout.module.css';
+import { clearSession } from '../utils/api';
 
 export default function Layout() {
-  const getNavClass = ({ isActive }) => 
+  const getNavClass = ({ isActive }) =>
     isActive ? `${styles.navLink} ${styles.activeLink}` : styles.navLink;
   const navigate = useNavigate();
-const handleLogout = () => {
-  localStorage.removeItem('access_token');
-  localStorage.removeItem('refresh_token');
-  navigate('/login');
-};
+
+  const handleLogout = () => {
+    clearSession();
+    navigate('/login');
+  };
 
   return (
     <div className={styles.container}>
@@ -33,10 +34,6 @@ const handleLogout = () => {
             <Activity size={20} />
             Recent Activity
           </NavLink>
-          <NavLink to="/activity" className={getNavClass}>
-            <Activity size={20} />
-            Recent Activity
-          </NavLink>
           <NavLink to="/groups" className={getNavClass}>
             <Users size={20} />
             Groups & Friends
@@ -48,18 +45,14 @@ const handleLogout = () => {
         </nav>
 
         <div className={styles.bottomNav}>
-          <NavLink to="/account" className={getNavClass}>
-            <Settings size={20} />
-            Settings
-          </NavLink>
-          <button 
-  onClick={handleLogout} 
-  className={styles.navLink} 
-  style={{width: '100%', background: 'transparent', border: 'none', cursor: 'pointer'}}
->
-  <LogOut size={20} />
-  Log out
-</button>
+          <button
+            onClick={handleLogout}
+            className={styles.navLink}
+            style={{ width: '100%', background: 'transparent', border: 'none', cursor: 'pointer' }}
+          >
+            <LogOut size={20} />
+            Log out
+          </button>
         </div>
       </aside>
 

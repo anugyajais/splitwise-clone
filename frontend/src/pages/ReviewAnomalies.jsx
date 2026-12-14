@@ -5,35 +5,25 @@ import styles from './ReviewAnomalies.module.css';
 export default function ReviewAnomalies() {
   const [anomalies, setAnomalies] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    fetchPendingAnomalies();
+    apiCall('/staged-expenses/?status=PENDING')
+      .then(setAnomalies)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
 
-  const fetchPendingAnomalies = async () => {
-    try {
-      const data = await apiCall('/staged-expenses/?status=PENDING');
-      setAnomalies(data);
-    } catch (error) {
-      console.error("Failed to fetch anomalies", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResolve = async (id, correctedData) => {
-    try {
-      // Send the corrected data to our new @action endpoint
-      await apiCall(`/staged-expenses/${id}/resolve/`, 'POST', correctedData);
-      
-      // Remove it from the list locally so the UI feels snappy
-      setAnomalies(anomalies.filter(item => item.id !== id));
-    } catch (error) {
-      alert(error.message || "Failed to resolve anomaly.");
-    }
-  };
-
   if (loading) return <div style={{ padding: '2rem' }}>Loading flagged data...</div>;
+  if (error) {
+    return (
+      <div className={styles.container} role="alert">
+        <h1 style={{ margin: '0 0 0.5rem 0' }}>Review Flagged Data</h1>
+        <p style={{ color: 'var(--accent-coral)', fontWeight: 600 }}>Flagged rows couldn't be loaded.</p>
+        <p style={{ color: 'var(--text-muted)' }}>{error}</p>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.container}>
@@ -56,37 +46,16 @@ export default function ReviewAnomalies() {
         </div>
       ) : (
         anomalies.map((item) => (
-          <AnomalyCard 
-            key={item.id} 
-            item={item} 
-            onResolve={handleResolve} 
-          />
+          <AnomalyCard key={item.id} item={item} />
         ))
       )}
     </div>
   );
 }
 
-// Sub-component for individual rows
-function AnomalyCard({ item, onResolve }) {
-  // Pre-fill the form with the raw data so the user only has to fix what's broken
-  const [desc, setDesc] = useState(item.raw_description || '');
-  const [amount, setAmount] = useState(item.raw_amount || '');
-  const [payerId, setPayerId] = useState(''); // Would ideally be a dropdown of real users
-
-  const submitResolution = () => {
-    // Construct the cleaned payload
-    const payload = {
-      description: desc,
-      amount: amount,
-      payer_id: payerId, 
-      currency: item.raw_currency || 'INR',
-      split_type: item.raw_split_type || 'EQUAL',
-      date: item.raw_date // Ensure this is formatted as YYYY-MM-DD
-    };
-    onResolve(item.id, payload);
-  };
-
+// One flagged row, read-only. Approving, editing and rejecting rows arrives with
+// the importer rewrite in Phase 1 (BUILD_PLAN 1.6); the backend has no approval endpoint yet.
+function AnomalyCard({ item }) {
   return (
     <div className={styles.anomalyCard}>
       <div className={styles.cardHeader}>
@@ -97,44 +66,28 @@ function AnomalyCard({ item, onResolve }) {
           ))}
         </div>
       </div>
-      
+
       <div className={styles.cardBody}>
-        {/* Show them the exact raw CSV string for context */}
+        {/* The row exactly as it appears in the CSV */}
         <div className={styles.rawRow}>
-          CSV: {item.raw_date}, {item.raw_description}, {item.raw_paid_by}, {item.raw_amount}, {item.raw_currency}
+          CSV: {item.raw_date}, {item.raw_description}, {item.raw_paid_by || '(no payer)'}, {item.raw_amount}, {item.raw_currency}
         </div>
+        {item.raw_split_with && (
+          <p style={{ margin: '0.5rem 0 0', color: 'var(--text-muted)' }}>
+            Split {item.raw_split_type ? item.raw_split_type.toLowerCase() : '(no split type)'} with {item.raw_split_with}
+            {item.raw_split_details && ` (${item.raw_split_details})`}
+          </p>
+        )}
+        {item.raw_notes && (
+          <p style={{ margin: '0.5rem 0 0', color: 'var(--text-muted)' }}>Notes: {item.raw_notes}</p>
+        )}
 
-        <div className={styles.fixGrid}>
-          <div className={styles.inputGroup}>
-            <label>Description</label>
-            <input 
-              className={styles.input} 
-              value={desc} 
-              onChange={e => setDesc(e.target.value)} 
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <label>Amount</label>
-            <input 
-              className={styles.input} 
-              value={amount} 
-              onChange={e => setAmount(e.target.value)} 
-            />
-          </div>
-          <div className={styles.inputGroup}>
-            <label>Paid By (User ID)</label>
-            <input 
-              className={styles.input} 
-              placeholder="Enter User ID (e.g., 1)"
-              value={payerId} 
-              onChange={e => setPayerId(e.target.value)} 
-            />
-          </div>
-        </div>
-
-        <button className={styles.resolveBtn} onClick={submitResolution}>
+        <button className={styles.resolveBtn} disabled style={{ opacity: 0.5, cursor: 'not-allowed' }}>
           Approve & Import to Ledger
         </button>
+        <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+          Approving rows isn't available yet.
+        </p>
       </div>
     </div>
   );
