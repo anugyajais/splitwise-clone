@@ -1,8 +1,24 @@
 import csv
 import re
 from decimal import Decimal, InvalidOperation
-from dateutil import parser as date_parser
+
+from django.db import transaction
+
 from .models import StagedExpense
+
+REQUIRED_COLUMNS = {
+    'date', 'description', 'paid_by', 'amount', 'currency',
+    'split_type', 'split_with', 'split_details', 'notes',
+}
+
+
+class CSVFormatError(ValueError):
+    """The upload is not a CSV in the expected format. The message is shown to the user."""
+
+
+def cell(row, column):
+    """A cell's text. Short rows give None for missing cells, so treat those as empty."""
+    return row.get(column) or ''
 
 def clean_amount(raw_amount):
     """Strips commas and spaces, attempts to cast to Decimal."""
@@ -15,12 +31,25 @@ def clean_amount(raw_amount):
         return None
 
 
-def process_csv_import(file_obj):
-    # Decode the uploaded file to string
-    StagedExpense.objects.all().delete()
-    decoded_file = file_obj.read().decode('utf-8').splitlines()
+@transaction.atomic
+def process_csv_import(file_obj, user):
+    """Stage every row of the upload for `user`, replacing only that user's earlier staged rows.
+
+    Runs in one transaction, so a failure part-way leaves the previous staging intact.
+    """
+    try:
+        # utf-8-sig also strips the byte-order mark Excel adds to CSV exports
+        decoded_file = file_obj.read().decode('utf-8-sig').splitlines()
+    except UnicodeDecodeError:
+        raise CSVFormatError("The file is not UTF-8 text. Export it from your spreadsheet as CSV (UTF-8).")
+
     reader = csv.DictReader(decoded_file)
-    
+    missing = REQUIRED_COLUMNS - {name.strip() for name in (reader.fieldnames or [])}
+    if missing:
+        raise CSVFormatError(f"The CSV is missing these columns: {', '.join(sorted(missing))}.")
+
+    StagedExpense.objects.filter(uploaded_by=user).delete()
+
     report = {
         "total_rows": 0,
         "staged": 0,
@@ -36,13 +65,13 @@ def process_csv_import(file_obj):
         action_log = []
 
         # 1. Extract Raw Data safely
-        raw_date = row.get('date', '').strip()
-        desc = row.get('description', '').strip()
-        payer = row.get('paid_by', '').strip()
-        amount_str = row.get('amount', '').strip()
-        currency = row.get('currency', '').strip()
-        split_type = row.get('split_type', '').strip().upper()
-        split_with = row.get('split_with', '').strip()
+        raw_date = cell(row, 'date').strip()
+        desc = cell(row, 'description').strip()
+        payer = cell(row, 'paid_by').strip()
+        amount_str = cell(row, 'amount').strip()
+        currency = cell(row, 'currency').strip()
+        split_type = cell(row, 'split_type').strip().upper()
+        split_with = cell(row, 'split_with').strip()
         
         # 2. Amount Validation & Cleaning
         amount = clean_amount(amount_str)
@@ -82,7 +111,7 @@ def process_csv_import(file_obj):
 
         # 7. Percentage Math Validation
         if split_type == 'PERCENTAGE':
-            details = row.get('split_details', '')
+            details = cell(row, 'split_details')
             try:
                 # Extract all numbers from the string (e.g., "Aisha 30%; Rohan 30%")
                 pcts = re.findall(r'(\d+(?:\.\d+)?)%', details)
@@ -100,6 +129,7 @@ def process_csv_import(file_obj):
 
         # 8. Save to Quarantine (StagedExpense)
         StagedExpense.objects.create(
+            uploaded_by=user,
             raw_date=raw_date,
             raw_description=desc,
             raw_paid_by=payer,
@@ -107,8 +137,8 @@ def process_csv_import(file_obj):
             raw_currency=currency,
             raw_split_type=split_type,
             raw_split_with=split_with,
-            raw_split_details=row.get('split_details', ''),
-            raw_notes=row.get('notes', ''),
+            raw_split_details=cell(row, 'split_details'),
+            raw_notes=cell(row, 'notes'),
             status='PENDING' if anomalies else 'RESOLVED',
             anomalies={"errors": anomalies}
         )

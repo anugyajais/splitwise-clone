@@ -3,6 +3,9 @@ from django.contrib.auth.models import User
 
 class Group(models.Model):
     name = models.CharField(max_length=255)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='groups_created'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -87,6 +90,9 @@ class StagedExpense(models.Model):
     raw_notes = models.TextField(blank=True, null=True)
 
     # Ingestion tracking
+    uploaded_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='staged_expenses'
+    )
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='PENDING')
     anomalies = models.JSONField(default=dict, blank=True) # e.g., {"errors": ["MISSING_PAYER", "BAD_MATH"]}
     imported_expense = models.ForeignKey(Expense, on_delete=models.SET_NULL, null=True, blank=True) # Link to final record if resolved

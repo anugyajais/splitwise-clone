@@ -1,177 +1,168 @@
-from decimal import Decimal
-from rest_framework import viewsets, status
-from rest_framework.response import Response
-from django.db import transaction
-from rest_framework.permissions import IsAuthenticated
+import logging
+
+from django.conf import settings
 from django.contrib.auth.models import User
-from .models import Group, Expense, ExpenseSplit, Settlement
-from .serializers import UserSerializer, GroupSerializer, ExpenseSerializer, SettlementSerializer
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, parser_classes
-from rest_framework.parsers import MultiPartParser, FormParser
-from .services import process_csv_import
-from rest_framework.permissions import AllowAny
-from rest_framework.decorators import permission_classes
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.response import Response
+
+from .membership import group_ids_for, is_current_member
+from .models import Expense, Group, GroupMember, Settlement, StagedExpense
+from .serializers import (
+    ExpenseCreateSerializer,
+    ExpenseSerializer,
+    GroupSerializer,
+    SettlementSerializer,
+    StagedExpenseSerializer,
+    UserSerializer,
+)
+from .services import CSVFormatError, process_csv_import
+
+logger = logging.getLogger(__name__)
+
+# Every view relies on the default IsAuthenticated permission in settings.
+# Querysets are limited to groups the requester belongs to (DECISIONS.md D13),
+# so records from other groups return 404 rather than 403.
+
 
 class UserViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = User.objects.all()
+    """The requester and the people who share a group with them."""
     serializer_class = UserSerializer
-    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        return (
+            User.objects.filter(Q(memberships__group_id__in=group_ids_for(user)) | Q(pk=user.pk))
+            .distinct()
+            .order_by('username')
+        )
+
 
 class GroupViewSet(viewsets.ModelViewSet):
-    queryset = Group.objects.all()
     serializer_class = GroupSerializer
-    permission_classes = [IsAuthenticated]
+    # No DELETE: deleting a group would cascade to its whole ledger.
+    # Group deletion arrives with soft delete in Phase 1 (D14).
+    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
 
+    def get_queryset(self):
+        return (
+            Group.objects.filter(id__in=group_ids_for(self.request.user))
+            .select_related('created_by')
+            .prefetch_related('members__user')
+            .order_by('name')
+        )
+
+    @transaction.atomic
     def perform_create(self, serializer):
-        # Automatically set the user creating the group as the 'created_by' user
-        serializer.save(created_by=self.request.user)
+        group = serializer.save(created_by=self.request.user)
+        GroupMember.objects.create(
+            group=group, user=self.request.user, joined_date=timezone.localdate()
+        )
 
+    def perform_update(self, serializer):
+        if not is_current_member(self.request.user, serializer.instance):
+            raise PermissionDenied("Only current members can change this group.")
+        serializer.save()
 
 
 class ExpenseViewSet(viewsets.ModelViewSet):
-    queryset = Expense.objects.all()
-    serializer_class = ExpenseSerializer
-    permission_classes = [IsAuthenticated]
+    # No PUT/PATCH yet: editing must recalculate the splits, which comes with
+    # the Phase 1 expense service (BUILD_PLAN 1.3).
+    http_method_names = ['get', 'post', 'delete', 'head', 'options']
+
+    def get_serializer_class(self):
+        return ExpenseCreateSerializer if self.action == 'create' else ExpenseSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        return (
+            Expense.objects.filter(
+                Q(group_id__in=group_ids_for(user)) | Q(payer=user) | Q(splits__user=user)
+            )
+            .distinct()
+            .select_related('payer')
+            .prefetch_related('splits__user')
+            .order_by('-date', '-id')
+        )
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
-        # 1. Extract the nested split data from the frontend payload
-        splits_data = request.data.pop('splits', [])
-        
-        # 2. Validate and save the main Expense record
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         expense = serializer.save(payer=request.user)
+        return Response(ExpenseSerializer(expense).data, status=status.HTTP_201_CREATED)
 
-        split_type = expense.split_type
-        total_amount = Decimal(str(expense.amount))
-        
-        split_instances = []
-
-        # 3. Handle the Math based on Split Type
-        if split_type == 'EQUAL':
-            # Frontend just sends a list of user_ids involved
-            num_users = len(splits_data)
-            if num_users > 0:
-                # Round to 2 decimal places
-                split_amount = round(total_amount / num_users, 2) 
-                
-                # Handle the "penny drop" (e.g., $100 / 3 = $33.33... leaves $0.01)
-                # For a 2-day MVP, we'll just let the payer absorb the 1 cent difference.
-                for split in splits_data:
-                    user_id = split.get('user_id')
-                    split_instances.append(ExpenseSplit(
-                        expense=expense, 
-                        user_id=user_id, 
-                        owed_amount=split_amount
-                    ))
-                    
-        elif split_type == 'UNEQUAL':
-            # Frontend sends explicit amounts for each user
-            calculated_total = sum(Decimal(str(s.get('owed_amount', 0))) for s in splits_data)
-            if calculated_total != total_amount:
-                # Rollback transaction if math doesn't match
-                return Response(
-                    {"error": "Unequal splits must exactly equal the total amount."}, 
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-                
-            for split in splits_data:
-                split_instances.append(ExpenseSplit(
-                    expense=expense, 
-                    user_id=split.get('user_id'), 
-                    owed_amount=Decimal(str(split.get('owed_amount')))
-                ))
-
-        elif split_type == 'PERCENTAGE':
-            # Frontend sends percentages (e.g., 60, 40)
-            calculated_pct = sum(Decimal(str(s.get('percentage', 0))) for s in splits_data)
-            if calculated_pct != Decimal('100'):
-                return Response({"error": "Percentages must add up to 100."}, status=status.HTTP_400_BAD_REQUEST)
-                
-            for split in splits_data:
-                pct = Decimal(str(split.get('percentage')))
-                amount = round((pct / Decimal('100')) * total_amount, 2)
-                split_instances.append(ExpenseSplit(
-                    expense=expense, 
-                    user_id=split.get('user_id'), 
-                    owed_amount=amount
-                ))
-
-        elif split_type == 'SHARE':
-            # Frontend sends integer shares (e.g., User A gets 2 shares, User B gets 1)
-            total_shares = sum(Decimal(str(s.get('share', 0))) for s in splits_data)
-            for split in splits_data:
-                share = Decimal(str(split.get('share')))
-                amount = round((share / total_shares) * total_amount, 2)
-                split_instances.append(ExpenseSplit(
-                    expense=expense, 
-                    user_id=split.get('user_id'), 
-                    owed_amount=amount
-                ))
-
-        # 4. Bulk insert all the calculated splits into the database
-        if split_instances:
-            ExpenseSplit.objects.bulk_create(split_instances)
-        
-        headers = self.get_success_headers(serializer.data)
-        # Re-fetch the expense to include the newly created splits in the response
-        response_serializer = self.get_serializer(expense)
-        return Response(response_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+    def perform_destroy(self, instance):
+        if instance.payer != self.request.user:
+            raise PermissionDenied("Only the person who paid can delete this expense.")
+        instance.delete()
 
 
 class SettlementViewSet(viewsets.ModelViewSet):
-    queryset = Settlement.objects.all()
     serializer_class = SettlementSerializer
-    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'post', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        user = self.request.user
+        return (
+            Settlement.objects.filter(
+                Q(group_id__in=group_ids_for(user)) | Q(payer=user) | Q(payee=user)
+            )
+            .distinct()
+            .select_related('payer', 'payee')
+            .order_by('-date', '-id')
+        )
 
     def perform_create(self, serializer):
         serializer.save(payer=self.request.user)
 
+    def perform_destroy(self, instance):
+        if instance.payer != self.request.user:
+            raise PermissionDenied("Only the person who paid can delete this settlement.")
+        instance.delete()
+
 
 @api_view(['POST'])
-@permission_classes([AllowAny])
 @parser_classes([MultiPartParser, FormParser])
 def upload_csv(request):
-    """
-    Endpoint for uploading expenses_export.csv.
-    Processes the file, stages the data, and returns the required Import Report.
-    """
-    if 'file' not in request.FILES:
+    """Stage an uploaded expenses CSV for review and return the import report."""
+    csv_file = request.FILES.get('file')
+    if csv_file is None:
         return Response({"error": "No file provided."}, status=status.HTTP_400_BAD_REQUEST)
-        
-    csv_file = request.FILES['file']
-    
-    if not csv_file.name.endswith('.csv'):
+    if not csv_file.name.lower().endswith('.csv'):
         return Response({"error": "File must be a CSV."}, status=status.HTTP_400_BAD_REQUEST)
+    if csv_file.size > settings.IMPORT_MAX_UPLOAD_BYTES:
+        limit_mb = settings.IMPORT_MAX_UPLOAD_BYTES // (1024 * 1024)
+        return Response(
+            {"error": f"File is too large. The limit is {limit_mb} MB."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     try:
-        # Run our engine
-        report = process_csv_import(csv_file)
-        return Response(report, status=status.HTTP_200_OK)
-    except Exception as e:
-        return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        report = process_csv_import(csv_file, request.user)
+    except CSVFormatError as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    except Exception:
+        logger.exception("CSV import failed")
+        return Response(
+            {"error": "The import failed unexpectedly. No data was changed."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+    return Response(report, status=status.HTTP_200_OK)
 
-from rest_framework.decorators import action
-from .models import StagedExpense
-from .serializers import StagedExpenseSerializer
-from decimal import Decimal
-from rest_framework.permissions import AllowAny
 
-class StagedExpenseViewSet(viewsets.ModelViewSet):
-    queryset = StagedExpense.objects.all()
+class StagedExpenseViewSet(viewsets.ReadOnlyModelViewSet):
+    """The requester's own staged import rows. Approving rows is Phase 1 (BUILD_PLAN 1.6)."""
     serializer_class = StagedExpenseSerializer
-    permission_classes = [AllowAny]
 
     def get_queryset(self):
-        queryset = super().get_queryset()
-
+        queryset = StagedExpense.objects.filter(uploaded_by=self.request.user).order_by('id')
         status_param = self.request.query_params.get('status')
-        print("STATUS PARAM:", status_param)
-
         if status_param:
             queryset = queryset.filter(status=status_param)
-
-        print("COUNT:", queryset.count())
-
         return queryset

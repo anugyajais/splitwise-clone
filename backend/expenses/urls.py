@@ -1,23 +1,23 @@
-from django.urls import path, include
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
+
 from .views import (
-    UserViewSet,
-    GroupViewSet,
     ExpenseViewSet,
+    GroupViewSet,
     SettlementViewSet,
     StagedExpenseViewSet,
+    UserViewSet,
     upload_csv,
 )
 
 router = DefaultRouter()
-router.register(r'users', UserViewSet)
-router.register(r'groups', GroupViewSet)
-router.register(r'expenses', ExpenseViewSet)
-router.register(r'settlements', SettlementViewSet)
-router.register(r'staged-expenses', StagedExpenseViewSet)
+router.register(r'users', UserViewSet, basename='user')
+router.register(r'groups', GroupViewSet, basename='group')
+router.register(r'expenses', ExpenseViewSet, basename='expense')
+router.register(r'settlements', SettlementViewSet, basename='settlement')
+router.register(r'staged-expenses', StagedExpenseViewSet, basename='staged-expense')
 
 urlpatterns = [
     path('upload-csv/', upload_csv, name='upload-csv'),
-    path('import/', upload_csv, name='upload_csv'),
     path('', include(router.urls)),
 ]
