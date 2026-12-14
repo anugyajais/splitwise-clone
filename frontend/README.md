@@ -1,18 +1,35 @@
-# React + Vite
+# Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite 8 single-page app. Setup and how to run it are in the [root README](../README.md#frontend).
 
-Currently, two official plugins are available:
+## Scripts
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server with hot reload |
+| `npm run build` | Production build into `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` | ESLint |
 
-## React Compiler
+## Structure
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+| Path | Contents |
+|---|---|
+| `src/App.jsx` | Routes; `ProtectedRoute` redirects to `/login` when there is no token |
+| `src/components/Layout.jsx` | Sidebar and page shell |
+| `src/pages/` | One component per screen, each with its own CSS module |
+| `src/utils/api.js` | `apiCall` (JSON) and `apiUpload` (multipart); attach the JWT from `localStorage` |
+| `src/styles/variables.css` | Design tokens (colours, radii, shadows) |
 
-Note: This will impact Vite dev & build performances.
+## Screen status
 
-## Expanding the ESLint configuration
+| Screen | Route | State |
+|---|---|---|
+| Login | `/login` | Works |
+| Balances (dashboard) | `/dashboard` | UI only: the `/balances/` endpoint doesn't exist yet |
+| Add expense | `/expenses/add` | Uses mock participants and doesn't submit; nothing in the navigation links to it |
+| Import wizard | `/import` | Upload and report work |
+| Review flagged rows | `/import/review` | Lists rows, but "Approve" calls an endpoint that doesn't exist yet |
+| Activity, Groups, All expenses | `/activity`, `/groups`, `/expenses` | Placeholders |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The React Compiler is enabled through `@rolldown/plugin-babel` in `vite.config.js`.

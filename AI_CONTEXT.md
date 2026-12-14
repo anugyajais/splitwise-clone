@@ -1,41 +1,42 @@
-# AI_CONTEXT: Shared Expenses App (Spreetail Assignment)
+# AI context
 
-## 1. Product Understanding & Goals
-A shared expenses application built for four flatmates (plus a guest) to reconcile a messy, real-world spreadsheet. The core product value is not just tracking future expenses, but acting as a data-cleaning and reconciliation engine to parse, validate, and import historical, error-prone data (`expenses_export.csv`) without silent failures or crashes.
+A briefing for AI coding assistants working in this repository. Read it before making changes.
 
-## 2. Product Scope & Features
-*   **Auth:** Standard user login.
-*   **Groups:** Create/manage groups with temporal membership (tracking when users join/leave to validate historical splits).
-*   **Expenses:** Support for Equal, Unequal, Percentage, and Share splits across multiple currencies (INR, USD).
-*   **Balances:** Group-wise and individual summaries with exact trace-backs (Rohan's request) and unified currency conversion (Priya's request).
-*   **Settlements:** Record payments to clear debts.
-*   **Data Import Engine:** The core feature. A staging pipeline that ingests `expenses_export.csv`, detects anomalies, surfaces them via an Import Wizard UI, and generates a final Import Report detailing actions taken.
+## What this is
 
-## 3. Implementation Decisions (Architecture)
-*   **The Staging Pattern:** Instead of directly inserting CSV rows into the main `Expense` ledger, data is first loaded into a `StagedExpense` table. This allows the system to flag errors and forces the user to resolve them in the UI before committing them to the permanent ledger.
-*   **Exchange Rate Handling:** Hardcoded/configurable exchange rate applied at the balance-calculation layer to unify USD and INR into a single summary number (Aisha's request).
-*   **Temporal Validation:** `GroupMember` records include `joined_date` and `left_date` to prevent users from being charged for expenses outside their residency (Sam and Meera's requests).
+A shared expenses app (a Splitwise alternative) built with Django + DRF and React + Vite. Its distinctive features are a CSV importer that holds every row for review, balances that can be traced to their expenses, and group membership with start and end dates. Product scope is in [SCOPE.md](SCOPE.md); reasons for decisions are in [DECISIONS.md](DECISIONS.md).
 
-## 4. Tech Stack
-*   **Frontend:** React (Vite) + CSS Modules + React Router.
-*   **Backend:** Django + Django REST Framework (DRF).
-*   **Database:** PostgreSQL (Strictly relational).
-*   **Data Parsing:** Python's built-in `csv` and `python-dateutil` for robust date normalization.
+## Current phase
 
-## 5. Database Schema
-*   **User:** `id`, `name`, `email`
-*   **Group:** `id`, `name`
-*   **GroupMember:** `id`, `group_id`, `user_id`, `joined_date`, `left_date` (Nullable)
-*   **Expense:** `id`, `group_id`, `payer_id`, `amount`, `currency`, `description`, `split_type`, `date`
-*   **ExpenseSplit:** `id`, `expense_id`, `user_id`, `owed_amount`
-*   **Settlement:** `id`, `payer_id`, `payee_id`, `group_id`, `amount`, `date`
-*   **StagedExpense (For CSV Import):** `id`, `raw_date`, `raw_desc`, `raw_payer`, `raw_amount`, `raw_currency`, `raw_split_type`, `raw_split_with`, `raw_split_details`, `status` (Pending/Resolved/Rejected), `anomaly_flags` (Text)
+**Phase 0: Stabilize** (see [BUILD_PLAN.md](BUILD_PLAN.md)). Fix and secure what exists; do not add features. If a task isn't in the current phase of BUILD_PLAN.md, ask before starting it.
 
-## 6. Required Deliverables Tracking
-*   [ ] Deployed URL
-*   [ ] GitHub Repo (Meaningful commits)
-*   [ ] `README.md`
-*   [ ] `SCOPE.md` (Anomaly log & Schema)
-*   [ ] `DECISIONS.md` (Decision log)
-*   [ ] Import Report Feature
-*   [ ] `AI_USAGE.md`
+Do not trust the old assignment-era claims. A review on 2026-12-14 found that the membership-date check, the `/balances/` endpoint and the import "resolve" action do not exist, and that creating a group or an expense fails. [SCOPE.md §2](SCOPE.md#2-current-status-december-2026) has the list.
+
+## Rules that must not be broken
+
+1. **Money:** use `Decimal` only, never floats. Splits must add up to the total exactly, using the largest-remainder rule (D7). All money calculations go through `expenses/money.py` once it exists. Don't round anywhere else.
+2. **Exchange rates** are saved on each expense and settlement (`fx_rate`). Never convert using "today's" rate (D8).
+3. **The importer never guesses silently.** Format-only fixes are automatic and logged; anything that changes meaning waits for approval (D10). Every new anomaly rule needs an entry in [docs/import-anomalies.md](docs/import-anomalies.md) and a test.
+4. **No hard deletes** of financial records. Use soft delete and `PROTECT` foreign keys to User (D14).
+5. **Every query is limited to groups the user belongs to** (D13). Never use `AllowAny` on data endpoints.
+6. **Business logic lives in services** (`money.py`, `balances.py`, `importer/`). Views and serializers stay thin (D18).
+7. **Participants must be group members on the expense date** (D2).
+
+## Layout
+
+```
+backend/core/                Settings and root URLs (JWT auth at /api/auth/login/ and /api/auth/refresh/)
+backend/expenses/models.py   Current models (the target schema is in docs/data-model.md)
+backend/expenses/services.py Current CSV importer (to be replaced by expenses/importer/)
+backend/expenses/views.py    DRF viewsets plus the upload_csv view
+frontend/src/utils/api.js    Fetch wrapper; attaches the JWT from localStorage
+frontend/src/pages/          One component per screen
+expenses_export.csv          Sample data; must import exactly as provided (never edit it)
+```
+
+## Conventions
+
+- Backend tests use pytest-django. Any change to money or import code needs a test. `expenses_export.csv` is the shared fixture for import tests.
+- When a decision changes, update DECISIONS.md: mark the old entry **Superseded** and add a new one. Don't rewrite history.
+- If code and the docs ([docs/data-model.md](docs/data-model.md), [docs/import-anomalies.md](docs/import-anomalies.md)) disagree, raise it. Don't quietly pick one.
+- Keep commits small and focused; no bulk commits.
