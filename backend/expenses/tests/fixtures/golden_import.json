@@ -1,0 +1,508 @@
+{
+  "about": "Reference balances for importing expenses_export.csv with the documented default for every anomaly (docs/import-anomalies.md). Worked out independently of the app code; see test_golden_import.py. Effects are paid minus owed, in INR; positive means owed money.",
+  "assumptions": {
+    "usd_to_inr": "86.50",
+    "memberships": {
+      "Aisha": [
+        [
+          "2026-01-01",
+          null
+        ]
+      ],
+      "Rohan": [
+        [
+          "2026-01-01",
+          null
+        ]
+      ],
+      "Priya": [
+        [
+          "2026-01-01",
+          null
+        ]
+      ],
+      "Meera": [
+        [
+          "2026-01-01",
+          "2026-03-29"
+        ]
+      ],
+      "Dev": [
+        [
+          "2026-02-08",
+          "2026-02-09"
+        ],
+        [
+          "2026-03-08",
+          "2026-03-14"
+        ]
+      ],
+      "Sam": [
+        [
+          "2026-04-08",
+          null
+        ]
+      ]
+    }
+  },
+  "decisions_without_a_default": {
+    "13": "reject",
+    "23": "Charge Dev's friend Kabir's share to Dev",
+    "24": "reject",
+    "25": "Keep this row",
+    "38": "Leave it out of the group"
+  },
+  "skipped_lines": {
+    "6": "Duplicate of line 5 (same dinner, same amount); line 5 has the notes",
+    "13": "No payer recorded (\"can't remember who paid\"); left out until someone remembers",
+    "24": "Same dinner as line 25 with a different amount; kept line 25 (its notes say Aisha's entry is wrong)",
+    "31": "Amount is 0",
+    "38": "Sam's deposit paid to Aisha privately; not a group expense"
+  },
+  "expected_net_inr": {
+    "Aisha": "104556.44",
+    "Rohan": "-54100.57",
+    "Priya": "-61313.55",
+    "Meera": "-20521.32",
+    "Dev": "31656.50",
+    "Sam": "-277.50"
+  },
+  "lines": [
+    {
+      "line": 2,
+      "description": "February rent",
+      "amount": "48000",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "36000.00",
+        "Rohan": "-12000.00",
+        "Priya": "-12000.00",
+        "Meera": "-12000.00"
+      }
+    },
+    {
+      "line": 3,
+      "description": "Groceries BigBasket",
+      "amount": "2340",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-585.00",
+        "Rohan": "-585.00",
+        "Priya": "1755.00",
+        "Meera": "-585.00"
+      }
+    },
+    {
+      "line": 4,
+      "description": "Wifi bill Feb",
+      "amount": "1199",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-299.75",
+        "Rohan": "899.25",
+        "Priya": "-299.75",
+        "Meera": "-299.75"
+      }
+    },
+    {
+      "line": 5,
+      "description": "Dinner at Marina Bites",
+      "amount": "3200",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-800.00",
+        "Rohan": "-800.00",
+        "Priya": "-800.00",
+        "Dev": "2400.00"
+      }
+    },
+    {
+      "line": 7,
+      "description": "Electricity Feb",
+      "amount": "1200",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "900.00",
+        "Rohan": "-300.00",
+        "Priya": "-300.00",
+        "Meera": "-300.00"
+      }
+    },
+    {
+      "line": 8,
+      "description": "Maid salary Feb",
+      "amount": "3000",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-750.00",
+        "Rohan": "-750.00",
+        "Priya": "-750.00",
+        "Meera": "2250.00"
+      }
+    },
+    {
+      "line": 9,
+      "description": "Movie night snacks",
+      "amount": "640",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-213.33",
+        "Rohan": "-213.33",
+        "Priya": "426.66"
+      }
+    },
+    {
+      "line": 10,
+      "description": "Cylinder refill",
+      "amount": "900.00",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-225.00",
+        "Rohan": "675.00",
+        "Priya": "-225.00",
+        "Meera": "-225.00"
+      }
+    },
+    {
+      "line": 11,
+      "description": "Groceries DMart",
+      "amount": "1875",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-468.75",
+        "Rohan": "-468.75",
+        "Priya": "1406.25",
+        "Meera": "-468.75"
+      }
+    },
+    {
+      "line": 12,
+      "description": "Aisha birthday cake",
+      "amount": "1500",
+      "currency": "INR",
+      "effect_inr": {
+        "Rohan": "800.00",
+        "Priya": "-400.00",
+        "Meera": "-400.00"
+      }
+    },
+    {
+      "line": 14,
+      "description": "Rohan paid Aisha back",
+      "amount": "5000",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-5000.00",
+        "Rohan": "5000.00"
+      }
+    },
+    {
+      "line": 15,
+      "description": "Pizza Friday",
+      "amount": "1440",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "1047.27",
+        "Rohan": "-392.73",
+        "Priya": "-392.72",
+        "Meera": "-261.82"
+      }
+    },
+    {
+      "line": 16,
+      "description": "March rent",
+      "amount": "48000",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "36000.00",
+        "Rohan": "-12000.00",
+        "Priya": "-12000.00",
+        "Meera": "-12000.00"
+      }
+    },
+    {
+      "line": 17,
+      "description": "Groceries BigBasket",
+      "amount": "2810",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-702.50",
+        "Rohan": "-702.50",
+        "Priya": "-702.50",
+        "Meera": "2107.50"
+      }
+    },
+    {
+      "line": 18,
+      "description": "Wifi bill Mar",
+      "amount": "1199",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-299.75",
+        "Rohan": "899.25",
+        "Priya": "-299.75",
+        "Meera": "-299.75"
+      }
+    },
+    {
+      "line": 19,
+      "description": "Goa flights",
+      "amount": "32400",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "24300.00",
+        "Rohan": "-8100.00",
+        "Priya": "-8100.00",
+        "Dev": "-8100.00"
+      }
+    },
+    {
+      "line": 20,
+      "description": "Goa villa booking",
+      "amount": "540",
+      "currency": "USD",
+      "effect_inr": {
+        "Aisha": "-11677.50",
+        "Rohan": "-11677.50",
+        "Priya": "-11677.50",
+        "Dev": "35032.50"
+      }
+    },
+    {
+      "line": 21,
+      "description": "Beach shack lunch",
+      "amount": "84",
+      "currency": "USD",
+      "effect_inr": {
+        "Aisha": "-1816.50",
+        "Rohan": "5449.50",
+        "Priya": "-1816.50",
+        "Dev": "-1816.50"
+      }
+    },
+    {
+      "line": 22,
+      "description": "Scooter rentals",
+      "amount": "3600",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-600.00",
+        "Rohan": "-1200.00",
+        "Priya": "3000.00",
+        "Dev": "-1200.00"
+      }
+    },
+    {
+      "line": 23,
+      "description": "Parasailing",
+      "amount": "150",
+      "currency": "USD",
+      "effect_inr": {
+        "Aisha": "-2595.00",
+        "Rohan": "-2595.00",
+        "Priya": "-2595.00",
+        "Dev": "7785.00"
+      }
+    },
+    {
+      "line": 25,
+      "description": "Thalassa dinner",
+      "amount": "2450",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-612.50",
+        "Rohan": "1837.50",
+        "Priya": "-612.50",
+        "Dev": "-612.50"
+      }
+    },
+    {
+      "line": 26,
+      "description": "Parasailing refund",
+      "amount": "-30",
+      "currency": "USD",
+      "effect_inr": {
+        "Aisha": "519.00",
+        "Rohan": "519.00",
+        "Priya": "519.00",
+        "Dev": "-1557.00"
+      }
+    },
+    {
+      "line": 27,
+      "description": "Airport cab",
+      "amount": "1100",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-275.00",
+        "Rohan": "825.00",
+        "Priya": "-275.00",
+        "Dev": "-275.00"
+      }
+    },
+    {
+      "line": 28,
+      "description": "Groceries DMart",
+      "amount": "2105",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-526.25",
+        "Rohan": "-526.25",
+        "Priya": "1578.75",
+        "Meera": "-526.25"
+      }
+    },
+    {
+      "line": 29,
+      "description": "Electricity Mar",
+      "amount": "1450",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "1087.50",
+        "Rohan": "-362.50",
+        "Priya": "-362.50",
+        "Meera": "-362.50"
+      }
+    },
+    {
+      "line": 30,
+      "description": "Maid salary Mar",
+      "amount": "3000",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-750.00",
+        "Rohan": "-750.00",
+        "Priya": "-750.00",
+        "Meera": "2250.00"
+      }
+    },
+    {
+      "line": 32,
+      "description": "Weekend brunch",
+      "amount": "2200",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-600.00",
+        "Rohan": "-600.00",
+        "Priya": "-600.00",
+        "Meera": "1800.00"
+      }
+    },
+    {
+      "line": 33,
+      "description": "Meera farewell dinner",
+      "amount": "4800",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "3600.00",
+        "Rohan": "-1200.00",
+        "Priya": "-1200.00",
+        "Meera": "-1200.00"
+      }
+    },
+    {
+      "line": 34,
+      "description": "Deep cleaning service",
+      "amount": "2500",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-833.33",
+        "Rohan": "1666.66",
+        "Priya": "-833.33"
+      }
+    },
+    {
+      "line": 35,
+      "description": "April rent",
+      "amount": "48000",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "24000.00",
+        "Rohan": "-12000.00",
+        "Priya": "-12000.00"
+      }
+    },
+    {
+      "line": 36,
+      "description": "Groceries BigBasket",
+      "amount": "2640",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-880.00",
+        "Rohan": "-880.00",
+        "Priya": "1760.00"
+      }
+    },
+    {
+      "line": 37,
+      "description": "Wifi bill Apr",
+      "amount": "1199",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-399.67",
+        "Rohan": "799.33",
+        "Priya": "-399.66"
+      }
+    },
+    {
+      "line": 39,
+      "description": "Housewarming drinks",
+      "amount": "3100",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-775.00",
+        "Rohan": "-775.00",
+        "Priya": "-775.00",
+        "Sam": "2325.00"
+      }
+    },
+    {
+      "line": 40,
+      "description": "Electricity Apr",
+      "amount": "1380",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "1035.00",
+        "Rohan": "-345.00",
+        "Priya": "-345.00",
+        "Sam": "-345.00"
+      }
+    },
+    {
+      "line": 41,
+      "description": "Groceries DMart",
+      "amount": "1990",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-497.50",
+        "Rohan": "-497.50",
+        "Priya": "-497.50",
+        "Sam": "1492.50"
+      }
+    },
+    {
+      "line": 42,
+      "description": "Furniture for common room",
+      "amount": "12000",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "9000.00",
+        "Rohan": "-3000.00",
+        "Priya": "-3000.00",
+        "Sam": "-3000.00"
+      }
+    },
+    {
+      "line": 43,
+      "description": "Maid salary Apr",
+      "amount": "3000",
+      "currency": "INR",
+      "effect_inr": {
+        "Aisha": "-750.00",
+        "Rohan": "-750.00",
+        "Priya": "2250.00",
+        "Sam": "-750.00"
+      }
+    }
+  ]
+}

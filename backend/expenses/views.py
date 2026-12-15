@@ -1,5 +1,4 @@
 import datetime
-import logging
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -8,7 +7,7 @@ from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status, viewsets
-from rest_framework.decorators import action, api_view, parser_classes
+from rest_framework.decorators import action, api_view
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -29,7 +28,8 @@ from .models import (
     GroupInvite,
     GroupMembership,
     Settlement,
-    StagedExpense,
+    ImportBatch,
+    ImportRow,
 )
 from .serializers import (
     ActivitySerializer,
@@ -45,12 +45,14 @@ from .serializers import (
     SettlementSerializer,
     SettlementWriteSerializer,
     SignupSerializer,
-    StagedExpenseSerializer,
+    ImportBatchSerializer,
+    ImportRowSerializer,
     UserSerializer,
 )
-from .services import CSVFormatError, process_csv_import
-
-logger = logging.getLogger(__name__)
+from .importer import review
+from .importer.analysis import analyze_batch
+from .importer.reading import CSVFormatError
+from .importer.report import build_report
 
 INVITE_LIFETIME = datetime.timedelta(days=7)
 
@@ -258,6 +260,30 @@ class GroupViewSet(viewsets.ModelViewSet):
             raise as_validation_error(exc)
         return Response(MembershipSerializer(updated).data)
 
+    @action(detail=True, methods=['get', 'post'], parser_classes=[MultiPartParser, FormParser])
+    def imports(self, request, pk=None):
+        """GET: this group's imports. POST (admins): upload a CSV into a new import batch."""
+        group = self.get_object()
+        if request.method == 'GET':
+            batches = group.import_batches.select_related('uploaded_by__profile', 'committed_by__profile')
+            return Response(ImportBatchSerializer(batches.order_by('-created_at'), many=True).data)
+        self._require_admin(group)
+        upload = request.FILES.get('file')
+        if upload is None:
+            raise ValidationError({'file': ["Choose a CSV file to upload."]})
+        if not upload.name.lower().endswith('.csv'):
+            raise ValidationError({'file': ["The file must be a .csv."]})
+        if upload.size > settings.IMPORT_MAX_UPLOAD_BYTES:
+            limit_mb = settings.IMPORT_MAX_UPLOAD_BYTES // (1024 * 1024)
+            raise ValidationError({'file': [f"The file is too large. The limit is {limit_mb} MB."]})
+        try:
+            batch = review.create_batch(group, request.user, upload.name, upload.read())
+        except CSVFormatError as exc:
+            raise ValidationError({'file': [str(exc)]})
+        except review.ReviewError as exc:
+            raise review_error(exc)
+        return Response(ImportBatchSerializer(batch).data, status=status.HTTP_201_CREATED)
+
     @action(detail=True, methods=['get', 'post'])
     def invites(self, request, pk=None):
         group = self.get_object()
@@ -427,43 +453,128 @@ class SettlementViewSet(LedgerViewSet):
         return ledger.restore_settlement(self.request.user, instance)
 
 
-# --- Legacy import (replaced by the importer rewrite, BUILD_PLAN 1.6) ----------------
+# --- Import --------------------------------------------------------------------------
 
 
-@api_view(['POST'])
-@parser_classes([MultiPartParser, FormParser])
-def upload_csv(request):
-    """Stage an uploaded expenses CSV for review and return the import report."""
-    csv_file = request.FILES.get('file')
-    if csv_file is None:
-        return Response({"error": "No file provided."}, status=status.HTTP_400_BAD_REQUEST)
-    if not csv_file.name.lower().endswith('.csv'):
-        return Response({"error": "File must be a CSV."}, status=status.HTTP_400_BAD_REQUEST)
-    if csv_file.size > settings.IMPORT_MAX_UPLOAD_BYTES:
-        limit_mb = settings.IMPORT_MAX_UPLOAD_BYTES // (1024 * 1024)
-        return Response(
-            {"error": f"File is too large. The limit is {limit_mb} MB."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    try:
-        report = process_csv_import(csv_file, request.user)
-    except CSVFormatError as exc:
-        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-    except Exception:
-        logger.exception("CSV import failed")
-        return Response(
-            {"error": "The import failed unexpectedly. No data was changed."},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        )
-    return Response(report, status=status.HTTP_200_OK)
+def review_error(exc):
+    return ValidationError({'detail': [str(exc)], 'errors': getattr(exc, 'details', [])})
 
 
-class StagedExpenseViewSet(viewsets.ReadOnlyModelViewSet):
-    serializer_class = StagedExpenseSerializer
+class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
+    """Import batches of the requester's groups. Members can look; admins act (D13).
+
+    Uploading is POST /api/groups/{id}/imports/.
+    """
+    serializer_class = ImportBatchSerializer
 
     def get_queryset(self):
-        queryset = StagedExpense.objects.filter(uploaded_by=self.request.user).order_by('id')
-        status_param = self.request.query_params.get('status')
+        return (
+            ImportBatch.objects.filter(group_id__in=group_ids_for(self.request.user))
+            .select_related('group', 'uploaded_by__profile', 'committed_by__profile')
+            .order_by('-created_at')
+        )
+
+    def _admin_batch(self):
+        batch = self.get_object()
+        if not membership.is_admin(self.request.user, batch.group):
+            raise PermissionDenied("Only group admins can review imports.")
+        return batch
+
+    def _row(self, batch, row_id):
+        return get_object_or_404(ImportRow, pk=row_id, batch=batch)
+
+    def _row_response(self, batch, row_id):
+        row = ImportRow.objects.select_related('resolved_by__profile', 'duplicate_of').get(pk=row_id, batch=batch)
+        return Response(ImportRowSerializer(row).data)
+
+    @action(detail=True, methods=['get'])
+    def rows(self, request, pk=None):
+        batch = self.get_object()
+        rows = batch.rows.select_related('resolved_by__profile', 'duplicate_of').order_by('line_number')
+        status_param = request.query_params.get('status')
         if status_param:
-            queryset = queryset.filter(status=status_param)
-        return queryset
+            rows = rows.filter(status__in=status_param.split(','))
+        return Response(ImportRowSerializer(rows, many=True).data)
+
+    @action(detail=True, methods=['post'], url_path=r'rows/(?P<row_id>\d+)/approve')
+    def approve_row(self, request, pk=None, row_id=None):
+        batch = self._admin_batch()
+        values = request.data.get('values')
+        if values is not None and not isinstance(values, dict):
+            raise ValidationError({'values': ["Send the row's final values as an object."]})
+        try:
+            review.approve_row(self._row(batch, row_id), request.user, values, request.data.get('choice'))
+        except review.ReviewError as exc:
+            raise review_error(exc)
+        return self._row_response(batch, row_id)
+
+    @action(detail=True, methods=['post'], url_path=r'rows/(?P<row_id>\d+)/reject')
+    def reject_row(self, request, pk=None, row_id=None):
+        batch = self._admin_batch()
+        try:
+            review.reject_row(self._row(batch, row_id), request.user, str(request.data.get('reason', ''))[:200])
+        except review.ReviewError as exc:
+            raise review_error(exc)
+        return self._row_response(batch, row_id)
+
+    @action(detail=True, methods=['post'], url_path=r'rows/(?P<row_id>\d+)/reopen')
+    def reopen_row(self, request, pk=None, row_id=None):
+        batch = self._admin_batch()
+        try:
+            review.reopen_row(self._row(batch, row_id), request.user)
+        except review.ReviewError as exc:
+            raise review_error(exc)
+        return self._row_response(batch, row_id)
+
+    @action(detail=True, methods=['post'], url_path=r'runs/(?P<run_id>\d+)/approve')
+    def approve_run(self, request, pk=None, run_id=None):
+        batch = self._admin_batch()
+        try:
+            review.approve_run(batch, int(run_id), request.user, request.data.get('format'))
+        except review.ReviewError as exc:
+            raise review_error(exc)
+        batch.refresh_from_db()
+        return Response(ImportBatchSerializer(batch).data)
+
+    @action(detail=True, methods=['get', 'post'])
+    def names(self, request, pk=None):
+        if request.method == 'GET':
+            return Response(review.name_overview(self.get_object()))
+        batch = self._admin_batch()
+        try:
+            review.map_name(
+                batch, request.user, str(request.data.get('raw_name', '')),
+                user_id=request.data.get('user_id'), create=request.data.get('create'),
+            )
+        except review.ReviewError as exc:
+            raise review_error(exc)
+        return Response(review.name_overview(batch))
+
+    @action(detail=True, methods=['post'])
+    def reanalyze(self, request, pk=None):
+        batch = self._admin_batch()
+        if batch.status == ImportBatch.Status.REVIEW:
+            analyze_batch(batch)
+        return Response(ImportBatchSerializer(batch).data)
+
+    @action(detail=True, methods=['post'])
+    def commit(self, request, pk=None):
+        batch = self._admin_batch()
+        try:
+            counts = review.commit(batch, request.user)
+        except review.ReviewError as exc:
+            raise review_error(exc)
+        return Response(counts)
+
+    @action(detail=True, methods=['post'])
+    def discard(self, request, pk=None):
+        batch = self._admin_batch()
+        try:
+            review.discard(batch, request.user)
+        except review.ReviewError as exc:
+            raise review_error(exc)
+        return Response(ImportBatchSerializer(batch).data)
+
+    @action(detail=True, methods=['get'])
+    def report(self, request, pk=None):
+        return Response(build_report(self.get_object()))

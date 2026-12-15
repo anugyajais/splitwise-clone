@@ -19,8 +19,9 @@ from .models import (
     Group,
     GroupInvite,
     GroupMembership,
+    ImportBatch,
+    ImportRow,
     Settlement,
-    StagedExpense,
     display_name,
 )
 
@@ -410,9 +411,40 @@ class SettlementWriteSerializer(serializers.Serializer):
         )
 
 
-class StagedExpenseSerializer(serializers.ModelSerializer):
-    """Legacy staging rows; removed with the importer rewrite (BUILD_PLAN 1.6)."""
+
+# --- Import ----------------------------------------------------------------------------
+
+
+class ImportBatchSerializer(serializers.ModelSerializer):
+    uploaded_by = UserSerializer(read_only=True)
+    committed_by = UserSerializer(read_only=True)
+    date_runs = serializers.SerializerMethodField()
+    counts = serializers.SerializerMethodField()
 
     class Meta:
-        model = StagedExpense
-        exclude = ['uploaded_by']
+        model = ImportBatch
+        fields = [
+            'id', 'group', 'filename', 'status', 'uploaded_by', 'created_at',
+            'committed_by', 'committed_at', 'date_runs', 'counts',
+        ]
+
+    def get_date_runs(self, batch):
+        return batch.meta.get('date_runs', [])
+
+    def get_counts(self, batch):
+        counts = {status: 0 for status, _ in ImportRow.Status.choices}
+        for status in batch.rows.values_list('status', flat=True):
+            counts[status] += 1
+        return counts
+
+
+class ImportRowSerializer(serializers.ModelSerializer):
+    resolved_by = UserSerializer(read_only=True)
+    duplicate_of_line = serializers.IntegerField(source='duplicate_of.line_number', read_only=True, default=None)
+
+    class Meta:
+        model = ImportRow
+        fields = [
+            'id', 'line_number', 'raw', 'parsed', 'anomalies', 'status', 'resolution',
+            'resolved_by', 'resolved_at', 'duplicate_of_line',
+        ]

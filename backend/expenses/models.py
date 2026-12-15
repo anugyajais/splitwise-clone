@@ -342,35 +342,3 @@ class ActivityEvent(models.Model):
     def __str__(self):
         return f"{self.verb} {self.target_type} {self.target_id}"
 
-
-# --- Legacy staging (removed by the importer rewrite, BUILD_PLAN 1.6) ---------
-
-
-class StagedExpense(models.Model):
-    """The Phase 0 holding table for CSV rows. Replaced by ImportBatch and ImportRow."""
-
-    STATUS_CHOICES = [
-        ('PENDING', 'Pending Review'),
-        ('RESOLVED', 'Resolved & Imported'),
-        ('REJECTED', 'Rejected / Deleted'),
-    ]
-
-    raw_date = models.CharField(max_length=50, blank=True, null=True)
-    raw_description = models.CharField(max_length=255, blank=True, null=True)
-    raw_paid_by = models.CharField(max_length=255, blank=True, null=True)
-    raw_amount = models.CharField(max_length=50, blank=True, null=True)
-    raw_currency = models.CharField(max_length=10, blank=True, null=True)
-    raw_split_type = models.CharField(max_length=50, blank=True, null=True)
-    raw_split_with = models.TextField(blank=True, null=True)
-    raw_split_details = models.TextField(blank=True, null=True)
-    raw_notes = models.TextField(blank=True, null=True)
-    uploaded_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='staged_expenses'
-    )
-    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='PENDING')
-    anomalies = models.JSONField(default=dict, blank=True)
-    imported_expense = models.ForeignKey(Expense, on_delete=models.SET_NULL, null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"Staged: {self.raw_description} (Status: {self.status})"

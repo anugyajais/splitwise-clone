@@ -107,7 +107,8 @@ def _resolve_rate(group, currency, on_date, fx_rate):
     return rate
 
 
-def _check_expense(data):
+def check_expense(data):
+    """Validate ExpenseData without saving. Raises LedgerError; returns the rate and shares."""
     data.currency = _clean_currency(data.currency)
     data.description = (data.description or '').strip()
     if not data.description:
@@ -161,7 +162,7 @@ def _write_shares(expense, data, owed):
 @transaction.atomic
 def create_expense(actor, data, source=Source.MANUAL, import_row=None):
     _require_current_member(actor, data.group)
-    checked = _check_expense(data)
+    checked = check_expense(data)
     expense = Expense.objects.create(
         group=data.group,
         description=data.description,
@@ -215,7 +216,7 @@ def update_expense(actor, expense, data):
         raise LedgerError("This expense was deleted. Restore it before editing.")
     _require_current_member(actor, expense.group)
     data.group = expense.group
-    checked = _check_expense(data)
+    checked = check_expense(data)
     before = activity.snapshot_expense(expense)
 
     expense.description = data.description
@@ -258,7 +259,7 @@ def restore_expense(actor, expense):
         return expense
     _require_current_member(actor, expense.group)
     # The membership rules may have changed while it was deleted: check again.
-    _check_expense(expense_data_from(expense))
+    check_expense(expense_data_from(expense))
     expense.deleted_at = None
     expense.save(update_fields=['deleted_at', 'updated_at'])
     activity.record(
@@ -272,7 +273,8 @@ def restore_expense(actor, expense):
 # --- Settlements ---------------------------------------------------------------
 
 
-def _check_settlement(data):
+def check_settlement(data):
+    """Validate SettlementData without saving. Raises LedgerError; returns the rate."""
     data.currency = _clean_currency(data.currency)
     amount = Decimal(data.amount)
     if amount <= 0:
@@ -299,7 +301,7 @@ def _settlement_summary(settlement, verb_text):
 @transaction.atomic
 def create_settlement(actor, data, source=Source.MANUAL, import_row=None):
     _require_current_member(actor, data.group)
-    fx_rate = _check_settlement(data)
+    fx_rate = check_settlement(data)
     settlement = Settlement.objects.create(
         group=data.group,
         from_user=data.from_user,
@@ -341,7 +343,7 @@ def update_settlement(actor, settlement, data):
         raise LedgerError("This payment was deleted. Restore it before editing.")
     _require_current_member(actor, settlement.group)
     data.group = settlement.group
-    fx_rate = _check_settlement(data)
+    fx_rate = check_settlement(data)
     before = activity.snapshot_settlement(settlement)
     for name in ('from_user', 'to_user', 'amount', 'currency', 'date', 'note'):
         setattr(settlement, name, getattr(data, name))
@@ -376,7 +378,7 @@ def restore_settlement(actor, settlement):
     if not settlement.deleted_at:
         return settlement
     _require_current_member(actor, settlement.group)
-    _check_settlement(settlement_data_from(settlement))
+    check_settlement(settlement_data_from(settlement))
     settlement.deleted_at = None
     settlement.save(update_fields=['deleted_at', 'updated_at'])
     activity.record(
