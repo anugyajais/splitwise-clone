@@ -100,6 +100,7 @@ Effect on balances: `from_user` +amount, `to_user` −amount.
 | `group`, `uploaded_by` | FKs |
 | `filename`, `file_sha256` | the hash detects the same file being imported twice |
 | `status` | `REVIEW`, `COMMITTED` or `DISCARDED` |
+| `meta` | JSON: the date runs the importer inferred (lines, format, evidence) and who approved each one |
 | `committed_at`, `committed_by` | |
 
 **ImportRow**
@@ -109,7 +110,7 @@ Effect on balances: `from_user` +amount, `to_user` −amount.
 | `line_number` | line in the original file |
 | `raw` | JSON: the original cells exactly as read |
 | `parsed` | JSON: the importer's normalised reading |
-| `anomalies` | JSON list of `{code, message, handling: AUTO or REVIEW, suggestion}`; codes come from [import-anomalies.md](import-anomalies.md) |
+| `anomalies` | JSON list of `{code, message, handling: AUTO or REVIEW, suggestion, blocking, resolved}`, plus `options` where the user must choose and `other_line` for duplicates; codes come from [import-anomalies.md](import-anomalies.md) |
 | `status` | `CLEAN`, `NEEDS_REVIEW`, `APPROVED`, `REJECTED` or `COMMITTED` |
 | `resolution` | JSON: the final values the user approved |
 | `resolved_by`, `resolved_at` | |
@@ -129,6 +130,7 @@ Effect on balances: `from_user` +amount, `to_user` −amount.
 | `group`, `actor` | FKs |
 | `verb` | `CREATED`, `UPDATED`, `DELETED`, `RESTORED` or `IMPORTED` |
 | `target_type`, `target_id` | |
+| `summary` | one readable line for the activity feed, e.g. "added 'Groceries' (100.00 INR)" |
 | `before`, `after` | JSON snapshots |
 
 ## 3. Changes from the current schema

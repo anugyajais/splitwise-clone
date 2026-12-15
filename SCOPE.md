@@ -57,6 +57,8 @@ The project began as a 2-day assignment. The design is sound, but the code does 
 - Expenses can't be edited, and groups can't be deleted. Both are switched off until soft delete and split recalculation exist.
 - Equal, percentage and share splits can still miss the total by a paisa or two (rounding rule D7).
 
+**Phase 1 (built 2026-12-15 on branch `phase-1-mvp`)** fixed all of the above: sign-up and invite links, membership periods that are enforced, any member as payer, all four split types with largest-remainder rounding, multi-currency expenses with saved rates, balances with a breakdown for each person, editing and soft delete with an activity log, and the importer rewritten as reviewable batches. The golden import test and the permission tests pass (criteria 2–4). Still to do: a click-through of criterion 1 in a browser, and deployment (criterion 6).
+
 ---
 
 ## 3. Phases

@@ -15,21 +15,29 @@ React 19 + Vite 8 single-page app. Setup and how to run it are in the [root READ
 
 | Path | Contents |
 |---|---|
-| `src/App.jsx` | Routes; `ProtectedRoute` redirects to `/login` when there is no token |
-| `src/components/Layout.jsx` | Sidebar and page shell |
-| `src/pages/` | One component per screen, each with its own CSS module |
-| `src/utils/api.js` | `apiCall` (JSON) and `apiUpload` (multipart). Reads `VITE_API_URL`, attaches the JWT from `localStorage`, and sends a 401 back to `/login`. |
-| `src/styles/variables.css` | Design tokens (colours, radii, shadows) |
+| `src/App.jsx` | Routes; `ProtectedRoute` sends signed-out visitors to `/login?next=…` |
+| `src/components/Layout.jsx` | Sidebar (a top bar on phones) and `useMe()` for the signed-in user |
+| `src/components/Common.jsx` | Loading, error and balance display |
+| `src/pages/` | Login and sign-up, groups list, account, invite acceptance |
+| `src/pages/group/` | A group's tabs: balances, expenses, activity, members, plus the expense and payment forms |
+| `src/pages/imports/` | Upload, the four-step review, and the import report |
+| `src/utils/api.js` | `apiCall` (JSON) and `apiUpload` (multipart). Reads `VITE_API_URL`, keeps the tokens in `localStorage`, refreshes once on a 401, and otherwise sends the user to `/login`. |
+| `src/utils/useApi.js` | Loads a URL and returns `{data, error, status, loading, reload}` |
+| `src/utils/money.js` | Split preview using the same largest-remainder rounding as the server |
+| `src/styles/` | Design tokens (`variables.css`) and shared classes (`ui.module.css`) |
 
-## Screen status
+## Screens
 
-| Screen | Route | State |
-|---|---|---|
-| Login | `/login` | Works |
-| Balances (dashboard) | `/dashboard` | Shows an error: the `/balances/` endpoint arrives in Phase 1 |
-| Add expense | `/expenses/add` | Uses mock participants and doesn't submit; nothing in the navigation links to it. The API itself works. |
-| Import wizard | `/import` | Upload and report work |
-| Review flagged rows | `/import/review` | Lists your flagged rows, read-only. Approving rows arrives in Phase 1. |
-| Activity, Groups, All expenses | `/activity`, `/groups`, `/expenses` | Placeholders |
+| Screen | Route |
+|---|---|
+| Log in, sign up | `/login`, `/signup` |
+| Accept an invite | `/invite/:token` |
+| Groups | `/` |
+| Account | `/account` |
+| Group balances | `/groups/:id` |
+| Expenses and payments | `/groups/:id/expenses`, `…/expenses/new`, `…/expenses/:expenseId/edit`, `…/settle`, `…/settlements/:settlementId/edit` |
+| Activity | `/groups/:id/activity` |
+| Members and invites | `/groups/:id/members` |
+| Imports | `/groups/:id/imports`, `…/imports/:batchId`, `…/imports/:batchId/report` |
 
 The React Compiler is enabled through `@rolldown/plugin-babel` in `vite.config.js`.

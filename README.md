@@ -8,7 +8,7 @@ A shared expenses app for flatmates and travel groups: split costs four ways, ha
 
 It began as a 2-day assignment (archived in [docs/assignment/](docs/assignment/)) and is now being developed into a full product.
 
-> **Status: Phase 0 (stabilize) is complete; Phase 1 (MVP) is next.** Groups, expenses and settlements work through the API, every endpoint requires login and is limited to the user's groups, and there are automated tests and CI. Still missing until Phase 1: the balances endpoint, approving imported rows into the ledger, the membership-date check, and a working Add Expense screen. See [SCOPE.md §2](SCOPE.md#2-current-status-december-2026).
+> **Status: Phase 1 (MVP) is built on branch `phase-1-mvp` and not yet deployed.** Sign-up, groups with invites and membership periods, all four split types, multi-currency expenses, balances with a breakdown, an activity log, and a CSV importer that holds every row for review. Still to do: a click-through in a browser, and deployment. See [SCOPE.md §2](SCOPE.md#2-current-status-december-2026).
 
 ## Documentation
 
@@ -38,12 +38,11 @@ python -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements-dev.txt
 cp .env.example .env              # sets DJANGO_DEBUG=1 for local development
-python manage.py migrate
-python manage.py createsuperuser  # there is no sign-up yet; create users this way
+python manage.py migrate         # also creates the token blacklist tables
 python manage.py runserver        # http://127.0.0.1:8000
 ```
 
-Groups and their members can be managed in the Django admin at http://127.0.0.1:8000/admin/. Creating a group through the API makes you its first member; adding other members needs the admin until invites arrive in Phase 1.
+Sign up in the app, create a group, and invite others with a link from the Members tab. People without an account can be added as placeholder members. Exchange rates are entered in the Django admin (`python manage.py createsuperuser`, then http://127.0.0.1:8000/admin/ → Fx rates). For a foreign-currency expense the app pre-fills the latest saved rate on or before its date, and the rate can be changed.
 
 Run the tests from `backend/` with `pytest`. They use an in-memory database and never touch `db.sqlite3`.
 
@@ -71,6 +70,7 @@ Backend (see [backend/.env.example](backend/.env.example)):
 | `ALLOWED_HOSTS` | Comma-separated hostnames the API answers to. Render's own hostname is added automatically. | `127.0.0.1,localhost` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins allowed to call the API | `http://localhost:5173,http://127.0.0.1:5173` |
 | `DATABASE_URL` | Database connection string | `sqlite:///db.sqlite3` |
+| `AUTH_THROTTLE_RATE` | Rate limit for sign-up, log-in and token refresh, per client | `20/min` |
 
 Frontend (see [frontend/.env.example](frontend/.env.example)):
 
@@ -82,16 +82,20 @@ Frontend (see [frontend/.env.example](frontend/.env.example)):
 
 ```
 backend/
-  core/           Django settings, root URLs, WSGI/ASGI
-  expenses/       Models, serializers, views
-    splits.py     Split calculation (pure functions)
-    membership.py Group membership checks used for access control
-    services.py   CSV importer
-    tests/        pytest suite
+  core/            Django settings, root URLs, WSGI/ASGI
+  expenses/        Models, serializers, views (thin), and the services below
+    money.py       Split calculation and rounding (largest remainder, D7)
+    ledger.py      Create, edit, delete and restore expenses and payments
+    balances.py    Net balances, suggested transfers, per-person breakdown
+    membership.py  Membership periods and access checks
+    activity.py    Activity log
+    fx.py          Exchange-rate lookup
+    importer/      CSV reading, date and name inference, anomaly detection, review, report
+    tests/         pytest suite, including the golden import test
 frontend/
-  src/pages/      One component per screen
-  src/components/ Layout and shared UI
-  src/utils/      API client
+  src/pages/       Groups, account, invites; group/ and imports/ hold the group screens
+  src/components/  Layout and shared UI
+  src/utils/       API client, data hook, formatting, split preview
 docs/             Data model, import anomaly catalogue, assignment archive
 .github/workflows CI: backend tests, frontend lint and build
 expenses_export.csv   The sample spreadsheet export used to test the importer
@@ -105,7 +109,7 @@ expenses_export.csv   The sample spreadsheet export used to test the importer
 These deployments still run the original assignment code. Before deploying this version:
 
 1. **Render:** set `CORS_ALLOWED_ORIGINS=https://splitwise-clone-three-omega.vercel.app`. Without it, the browser blocks every request from the frontend. `SECRET_KEY` must already be set. The old `RENDER` variable no longer controls debug mode, because debug is now off unless `DJANGO_DEBUG=1`.
-2. **Render:** run `python manage.py migrate` (migration `0002` adds two columns).
+2. **Render:** back up the database, then run `python manage.py migrate`. Migrations `0003`–`0006` convert existing expenses to the new schema; `0004` stops with an error if any expense or settlement has no group, so assign those first.
 3. **Vercel:** set `VITE_API_URL=https://splitwise-clone-8y2j.onrender.com/api`. Without it, the build points at `127.0.0.1`.
 
 ## AI assistance

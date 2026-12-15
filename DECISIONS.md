@@ -6,24 +6,24 @@ Status values: **Accepted** (agreed, maybe not built yet) · **Implemented** · 
 
 | # | Decision | Status | Date |
 |---|---|---|---|
-| D1 | [Hold imported rows for review before they reach the ledger](#d1-hold-imported-rows-for-review) | Accepted (partly built) | 2026-06 |
-| D2 | [Membership has start and end dates](#d2-membership-has-start-and-end-dates) | Accepted (model only, never enforced) | 2026-06 |
-| D3 | [One number per person, plus a full breakdown](#d3-one-number-per-person-plus-a-full-breakdown) | Accepted (UI only, no endpoint) | 2026-06 |
+| D1 | [Hold imported rows for review before they reach the ledger](#d1-hold-imported-rows-for-review) | Implemented (Phase 1) | 2026-06 |
+| D2 | [Membership has start and end dates](#d2-membership-has-start-and-end-dates) | Implemented (Phase 1) | 2026-06 |
+| D3 | [One number per person, plus a full breakdown](#d3-one-number-per-person-plus-a-full-breakdown) | Implemented (Phase 1) | 2026-06 |
 | D4 | [No public sign-up](#d4-no-public-sign-up) | Superseded by D16 | 2026-06 |
 | D5 | [Stabilize before adding features](#d5-stabilize-before-adding-features) | Implemented (Phase 0 done) | 2026-12-14 |
-| D6 | [Store what each person paid and owes on every expense](#d6-store-what-each-person-paid-and-owes-on-every-expense) | Accepted | 2026-12-14 |
-| D7 | [Rounding: largest remainder](#d7-rounding-largest-remainder) | Accepted | 2026-12-14 |
-| D8 | [Save the exchange rate on each expense](#d8-save-the-exchange-rate-on-each-expense) | Accepted | 2026-12-14 |
-| D9 | [Simplify debts with a greedy match, and allow turning it off](#d9-simplify-debts-with-a-greedy-match-and-allow-turning-it-off) | Accepted | 2026-12-14 |
-| D10 | [Importer: fix formats automatically, ask about everything else](#d10-importer-fix-formats-automatically-ask-about-everything-else) | Accepted | 2026-12-14 |
-| D11 | [Duplicates: never choose a winner automatically](#d11-duplicates-never-choose-a-winner-automatically) | Accepted | 2026-12-14 |
-| D12 | [Imports are batches tied to a group](#d12-imports-are-batches-tied-to-a-group) | Accepted | 2026-12-14 |
-| D13 | [Access is limited to group members](#d13-access-is-limited-to-group-members) | Partly implemented (admin role is Phase 1) | 2026-12-14 |
-| D14 | [Soft delete, PROTECT, and an audit log](#d14-soft-delete-protect-and-an-audit-log) | Accepted | 2026-12-14 |
-| D15 | [Placeholder members are ordinary users without a login](#d15-placeholder-members-are-ordinary-users-without-a-login) | Accepted | 2026-12-14 |
-| D16 | [Self sign-up with invite links](#d16-self-sign-up-with-invite-links) | Accepted | 2026-12-14 |
-| D17 | [Keep JWT, with short-lived access tokens](#d17-keep-jwt-with-short-lived-access-tokens) | Accepted | 2026-12-14 |
-| D18 | [Keep the stack; put business logic in services](#d18-keep-the-stack-put-business-logic-in-services) | Accepted | 2026-12-14 |
+| D6 | [Store what each person paid and owes on every expense](#d6-store-what-each-person-paid-and-owes-on-every-expense) | Implemented (Phase 1) | 2026-12-14 |
+| D7 | [Rounding: largest remainder](#d7-rounding-largest-remainder) | Implemented (Phase 1) | 2026-12-14 |
+| D8 | [Save the exchange rate on each expense](#d8-save-the-exchange-rate-on-each-expense) | Implemented (Phase 1) | 2026-12-14 |
+| D9 | [Simplify debts with a greedy match, and allow turning it off](#d9-simplify-debts-with-a-greedy-match-and-allow-turning-it-off) | Implemented (Phase 1) | 2026-12-14 |
+| D10 | [Importer: fix formats automatically, ask about everything else](#d10-importer-fix-formats-automatically-ask-about-everything-else) | Implemented (Phase 1) | 2026-12-14 |
+| D11 | [Duplicates: never choose a winner automatically](#d11-duplicates-never-choose-a-winner-automatically) | Implemented (Phase 1) | 2026-12-14 |
+| D12 | [Imports are batches tied to a group](#d12-imports-are-batches-tied-to-a-group) | Implemented (Phase 1) | 2026-12-14 |
+| D13 | [Access is limited to group members](#d13-access-is-limited-to-group-members) | Implemented (Phase 1) | 2026-12-14 |
+| D14 | [Soft delete, PROTECT, and an audit log](#d14-soft-delete-protect-and-an-audit-log) | Implemented (Phase 1) | 2026-12-14 |
+| D15 | [Placeholder members are ordinary users without a login](#d15-placeholder-members-are-ordinary-users-without-a-login) | Implemented (Phase 1) | 2026-12-14 |
+| D16 | [Self sign-up with invite links](#d16-self-sign-up-with-invite-links) | Implemented (Phase 1) | 2026-12-14 |
+| D17 | [Keep JWT, with short-lived access tokens](#d17-keep-jwt-with-short-lived-access-tokens) | Implemented (Phase 1) | 2026-12-14 |
+| D18 | [Keep the stack; put business logic in services](#d18-keep-the-stack-put-business-logic-in-services) | Implemented (Phase 1) | 2026-12-14 |
 
 ---
 
@@ -34,19 +34,19 @@ Status values: **Accepted** (agreed, maybe not built yet) · **Implemented** · 
 - **Options:** (a) insert valid rows and skip bad ones; (b) reject the whole file on the first error; (c) store every row in a holding table, flag the problems and let a person resolve them.
 - **Decision:** (c).
 - **Why:** Nothing is lost, nothing is guessed silently, and the person who knows the data makes the final call.
-- **Status note (Dec 2026):** The holding table (`StagedExpense`) exists, but clean rows were never written to the ledger, and the approval endpoint was never built. D12 refines the design.
+- **Status note (Dec 2026):** The holding table (`StagedExpense`) exists, but clean rows were never written to the ledger, and the approval endpoint was never built. D12 refines the design. **Phase 1:** replaced by import batches (D12), which are reviewed row by row and committed in one transaction.
 
 ### D2. Membership has start and end dates
 - **Context:** Meera moved out at the end of March, and Sam moved in mid-April. Sam asked: "Why would March electricity affect my balance?"
 - **Options:** (a) membership is permanent and the user removes people from splits by hand; (b) membership has start and end dates, and splits are checked against the expense date.
 - **Decision:** (b). It now allows **several periods per person**, for a guest like Dev who visits twice.
-- **Status note (Dec 2026):** The fields exist, but no code checks them. Checking them is part of Phase 1.
+- **Status note (Dec 2026):** The fields exist, but no code checks them. **Phase 1:** checked on every expense create and edit, and by the importer (`OUTSIDE_MEMBERSHIP`). Editing a period that would leave an existing share uncovered is refused.
 
 ### D3. One number per person, plus a full breakdown
 - **Context:** Aisha wants "one number per person". Rohan wants "no magic numbers".
 - **Decision:** The balances endpoint returns each member's net balance, the suggested payments, and a breakdown for each member listing every expense and payment that contributes to their balance.
 - **Clarification (Dec 2026):** The breakdown is **for each member's net balance**, not for each pair of people. Once debts are simplified (D9), "A pays B" is not tied to particular expenses. What can be traced exactly is each person's net figure. The formula is in [docs/data-model.md §4](docs/data-model.md#4-balance-calculation-reference).
-- **Status note (Dec 2026):** The UI exists, but the `/balances/` endpoint was never built.
+- **Status note (Dec 2026):** The UI exists, but the `/balances/` endpoint was never built. **Phase 1:** `GET /api/groups/{id}/balances/` returns all three; the Balances tab expands each person into their terms.
 
 ### D4. No public sign-up
 - **Decision (June 2026):** Leave out sign-up; an admin creates users. This was reasonable for a closed household and a 2-day deadline.
