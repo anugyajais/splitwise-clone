@@ -1,0 +1,161 @@
+.rowTitle {
+	font-size: 1rem;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.rowGrid {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+	gap: 1.25rem;
+	margin-top: 0.75rem;
+}
+
+.raw {
+	background: var(--bg-app);
+	border-radius: var(--radius-md);
+	padding: 0.65rem 0.8rem;
+	font-size: 0.82rem;
+}
+
+.rawList {
+	margin: 0.35rem 0 0;
+}
+
+.rawItem {
+	display: grid;
+	grid-template-columns: 6.5rem minmax(0, 1fr);
+	gap: 0.5rem;
+	padding: 0.15rem 0;
+}
+
+.rawItem dt {
+	color: var(--text-muted);
+}
+
+.rawItem dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.rawItem code {
+	background: var(--bg-card);
+	border: 1px solid var(--border-color);
+	border-radius: 4px;
+	padding: 0 0.25rem;
+	white-space: pre-wrap;
+}
+
+.problems,
+.autoFixes {
+	list-style: none;
+	margin: 0 0 0.75rem;
+	padding: 0;
+	font-size: 0.9rem;
+}
+
+.problems li {
+	padding: 0.5rem 0;
+	border-bottom: 1px dashed var(--border-color);
+}
+
+.problems li > span {
+	margin-right: 0.35rem;
+}
+
+.problems li > div {
+	margin-top: 0.3rem;
+}
+
+.resolved {
+	opacity: 0.65;
+}
+
+.suggestion {
+	color: #23704f;
+	font-weight: 600;
+}
+
+.autoFixes li {
+	color: var(--text-muted);
+	padding: 0.2rem 0;
+	font-size: 0.85rem;
+}
+
+.outcome p {
+	margin: 0.3rem 0 0;
+}
+
+.compare {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem;
+	margin-top: 0.75rem;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 1rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--border-color);
+}
+
+.actions button {
+	white-space: normal;
+	text-align: left;
+}
+
+.editor {
+	margin-top: 1rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--border-color);
+}
+
+.editorGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 0.75rem;
+	margin-top: 0.75rem;
+}
+
+.splitBox {
+	border: 1px solid var(--border-color);
+	border-radius: var(--radius-md);
+	padding: 0.5rem 0.85rem;
+	margin: 0 0 1rem;
+}
+
+.splitBox > div {
+	padding: 0.3rem 0;
+}
+
+.smallInput {
+	width: 6rem;
+	padding: 0.35rem 0.5rem;
+}
+
+.nameActions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.5rem;
+	margin-top: 0.6rem;
+}
+
+.nameActions select {
+	width: auto;
+	min-width: 12rem;
+}
+
+.nameActions .field {
+	margin: 0;
+}
+
+@media (max-width: 720px) {
+	.rowGrid,
+	.compare {
+		grid-template-columns: 1fr;
+	}
+}

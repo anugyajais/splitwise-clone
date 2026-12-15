@@ -23,6 +23,7 @@
 	color: var(--text-main);
 	margin-bottom: 0.5rem;
 	letter-spacing: -0.5px;
+	margin-top: 0;
 }
 
 .subtitle {
@@ -89,4 +90,32 @@
 
 .loginBtn:hover {
 	background: var(--accent-mint);
-	/* Transitions to the positive accent color on hover */ }
+	/* Transitions to the positive accent color on hover */
+}
+
+.loginBtn:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.switch {
+	margin: 1.5rem 0 0;
+	font-size: 0.9rem;
+	color: var(--text-muted);
+}
+
+.switch a {
+	color: var(--text-main);
+	font-weight: 600;
+}
+
+@media (max-width: 480px) {
+	.wrapper {
+		align-items: flex-start;
+		padding: 1.5rem 1rem;
+	}
+
+	.authCard {
+		padding: 2rem 1.25rem;
+	}
+}

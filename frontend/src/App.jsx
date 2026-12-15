@@ -1,43 +1,58 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Layout from './components/Layout';
-import AddExpense from './pages/AddExpense';
-import ImportWizard from './pages/ImportWizard';
-import ReviewAnomalies from './pages/ReviewAnomalies';
-import Balances from './pages/Balances';
-import Login from './pages/Login'; // Import the new component
+import Login from './pages/Login';
+import Groups from './pages/Groups';
+import Account from './pages/Account';
+import InviteAccept from './pages/InviteAccept';
+import GroupLayout from './pages/group/GroupLayout';
+import BalancesTab from './pages/group/BalancesTab';
+import ExpensesTab from './pages/group/ExpensesTab';
+import ExpenseForm from './pages/group/ExpenseForm';
+import SettleForm from './pages/group/SettleForm';
+import ActivityTab from './pages/group/ActivityTab';
+import MembersTab from './pages/group/MembersTab';
+import ImportsTab from './pages/imports/ImportsTab';
+import ImportReview from './pages/imports/ImportReview';
+import ImportReport from './pages/imports/ImportReport';
+import { session } from './utils/api';
 
-// Optional: A simple wrapper to protect routes if no token exists
-const ProtectedRoute = ({ children }) => {
-  const token = localStorage.getItem('access_token');
-  if (!token) {
-    return <Navigate to="/login" replace />;
+// Send signed-out visitors to the login page, then back to where they were going.
+function ProtectedRoute({ children }) {
+  const location = useLocation();
+  if (!session.isLoggedIn()) {
+    const next = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?next=${next}`} replace />;
   }
   return children;
-};
+}
 
-function App() {
+export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public Route - No Sidebar */}
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<Login mode="login" />} />
+        <Route path="/signup" element={<Login mode="signup" />} />
+        <Route path="/invite/:token" element={<InviteAccept />} />
 
-        {/* Protected Routes - Wrapped in the Sidebar Layout */}
         <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
-          <Route path="dashboard" element={<Balances />} />
-          <Route path="expenses/add" element={<AddExpense />} />
-          <Route path="import" element={<ImportWizard />} />
-          <Route path="import/review" element={<ReviewAnomalies />} />
-          
-          {/* Placeholders for scaling later */}
-          <Route path="activity" element={<div style={{padding: '2rem'}}>Activity Feed Coming Soon</div>} />
-          <Route path="groups" element={<div style={{padding: '2rem'}}>Groups Coming Soon</div>} />
-          <Route path="expenses" element={<div style={{padding: '2rem'}}>Expenses Coming Soon</div>} />
+          <Route index element={<Groups />} />
+          <Route path="account" element={<Account />} />
+          <Route path="groups/:groupId" element={<GroupLayout />}>
+            <Route index element={<BalancesTab />} />
+            <Route path="expenses" element={<ExpensesTab />} />
+            <Route path="expenses/new" element={<ExpenseForm />} />
+            <Route path="expenses/:expenseId/edit" element={<ExpenseForm />} />
+            <Route path="settle" element={<SettleForm />} />
+            <Route path="settlements/:settlementId/edit" element={<SettleForm />} />
+            <Route path="activity" element={<ActivityTab />} />
+            <Route path="members" element={<MembersTab />} />
+            <Route path="imports" element={<ImportsTab />} />
+            <Route path="imports/:batchId" element={<ImportReview />} />
+            <Route path="imports/:batchId/report" element={<ImportReport />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     </BrowserRouter>
   );
 }
-
-export default App;
